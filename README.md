@@ -10,9 +10,9 @@ runtime (`runtime/`). No game data is shipped: everything is read from your own 
 Classic (the game's own renderer, 4:3) and remastered (native 3D renderer, 16:9), the same frame; Tab switches
 between them in game.
 
-![Classic vs remastered: alley](docs/screens/alley_compare.webp)
+![Classic vs remastered: alley](docs/screens/alley_wipe.webp)
 
-![Classic vs remastered: street](docs/screens/street_compare.webp)
+![Classic vs remastered: street](docs/screens/street_wipe.webp)
 
 | Classic | Remastered |
 |---|---|
