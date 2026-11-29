@@ -19,11 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----------------------------------------------------------------------------------
-Scope: this licence covers this project's own source code (the recompiler, the
-runtime, the tools and the mods). It does not cover C-12: Final Resistance itself:
-the game's code and data belong to their owners and are not part of this
-repository. Third-party code keeps its own licence: Dear ImGui (third_party/imgui,
-MIT), xxHash (third_party/xxhash.h, BSD-2-Clause) and the Khronos OpenXR headers
-and loader (mods_src/vr/third_party/openxr, Apache-2.0 OR MIT).
