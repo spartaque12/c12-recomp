@@ -135,6 +135,9 @@ C = L2, Enter = Start, G = Select. XInput pads work at the same time (analog sti
 
 ## Layout
 
+How it all works (recompiler, overlays, BIOS, fibres and save states, the native renderer, smooth motion, the
+US port, VR): [docs/TECHNICAL.md](docs/TECHNICAL.md).
+
 | Path | What |
 |---|---|
 | `tools/recomp/` | The recompiler: function discovery, jump tables, MIPS → C |
