@@ -171,9 +171,10 @@ void plat_input_poll() {
             ax[2] = conv(xs.Gamepad.sThumbLX, false);
             ax[3] = conv(xs.Gamepad.sThumbLY, true);
             static u8 last_m[2];
-            if (last_m[0] != g_pad_motor[0][0] || last_m[1] != g_pad_motor[0][1]) {
-                last_m[0] = g_pad_motor[0][0];
-                last_m[1] = g_pad_motor[0][1];
+            u8 m0 = g_cfg.rumble ? g_pad_motor[0][0] : 0, m1 = g_cfg.rumble ? g_pad_motor[0][1] : 0;
+            if (last_m[0] != m0 || last_m[1] != m1) {   // switching rumble off mid-shake stops the motors too
+                last_m[0] = m0;
+                last_m[1] = m1;
                 XINPUT_VIBRATION vib = {(WORD)(last_m[1] * 257), (WORD)(last_m[0] ? 0xFFFF : 0)};
                 XInputSetState(0, &vib);
             }

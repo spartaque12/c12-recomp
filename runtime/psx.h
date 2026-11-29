@@ -47,6 +47,7 @@ struct Config {
     int mouse_direct_aim = 1;   // first-person view: mouse writes the game's view angles directly
     int mouse_aim_invert = 0;   // invert vertical aim in first-person view
     int pause_in_menu = 1;
+    int rumble = 1;             // controller vibration
     int binds[16][2] = {};      // virtual-key codes per PSX button (bit order of the pad word)
 };
 extern Config g_cfg;
