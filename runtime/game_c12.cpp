@@ -540,41 +540,7 @@ static void hook_trace(Ctx* c, RecompFn orig) {
     orig(c);
 }
 
-// ---- calmer fire (option slow_fire) -------------------------------------------------------------
-// The burning wrecks and fires of 12 levels are particle effects run by the level's own code: one
-// routine (the same code in each level file) spawns, moves and ages the flame particles every game
-// frame, and the draw shows them where they are. At 25 (US: 30) steps a second the flames flicker; the
-// routine now runs every second game frame, so the fire burns at half speed. Only these effects are
-// affected (they carry no game logic). Offsets: the routine's place in each level file, found by
-// comparing the recompiled code (the US levels have it rebuilt with other registers).
-int g_slow_fire = 1;
-static void hook_flames(Ctx* c, RecompFn orig) {
-    static int last_frame = -1, odd;
-    if (g_frame != last_frame) { last_frame = g_frame; odd ^= 1; }   // once per game frame
-    if (g_slow_fire && odd) return;
-    orig(c);
-}
-#define OVL(n) extern "C" const RecompFunc n##_funcs[]; extern "C" const unsigned n##_func_count; extern "C" HookFn n##_hooks[];
-OVL(ronin1) OVL(ronin2a) OVL(ronin2b) OVL(ronin2c) OVL(ronin3c) OVL(ronin3d) OVL(ronin4a) OVL(ronin4b) OVL(ronin4e) OVL(ronin5a) OVL(ronin6b) OVL(ti)
-#undef OVL
-static void hook_flames_all() {
-    struct F { const RecompFunc* funcs; const unsigned* count; HookFn* hooks; u32 pal, usa; };
-#define E(n, p, u) {n##_funcs, &n##_func_count, n##_hooks, p, u}
-    static const F k[] = {
-        E(ronin1, 0x1411c, 0x140cc), E(ronin2a, 0x9a84, 0x9b40), E(ronin2b, 0x7484, 0x74fc), E(ronin2c, 0xa444, 0xa480),
-        E(ronin3c, 0xb8f4, 0xba3c), E(ronin3d, 0xf100, 0xf2b8), E(ronin4a, 0x4a50, 0x4f04), E(ronin4b, 0xc2d4, 0xc314),
-        E(ronin4e, 0xa3b0, 0xa460), E(ronin5a, 0x13058, 0x131d4), E(ronin6b, 0x12264, 0x1232c), E(ti, 0x1cf48, 0x1d0e0)};
-#undef E
-    for (const F& f : k) {
-        u32 off = C12_NTSC ? f.usa : f.pal;
-        unsigned i = 0;
-        while (i < *f.count && f.funcs[i].addr != off) i++;
-        if (i < *f.count) f.hooks[i] = hook_flames;
-        else logf("slow_fire: no flame routine at %05x\n", off);
-    }
-}
 void game_init() {
-    hook_flames_all();
     hook_set(GA(0x80073474), hook_fire);
     hook_set(GA(0x8006c05c), hook_shot_target);
     hook_set(GA(0x80073804), hook_fire_grenade);
