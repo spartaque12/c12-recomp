@@ -1,14 +1,22 @@
-# C-12: Final Resistance (SCES-03364) — static recompilation
+# C-12: Final Resistance (PS1) — static recompilation
 
-The game's MIPS executable is translated ahead of time to C (`gen/`), compiled with MSVC and linked
-against a native runtime (`runtime/`). No game data is shipped: everything is read from your own
-disc image (`cue=` in `c12.ini`).
+An unofficial fan project, not affiliated with or endorsed by Sony Interactive Entertainment.
+
+The game's MIPS executable is translated ahead of time to C, compiled with MSVC and linked against a native
+runtime (`runtime/`). No game data is shipped: everything is read from your own disc image (`cue=` in `c12.ini`).
 
 ## Download (you need your own disc)
 
-Get the ready-to-play build from [Releases](https://github.com/spartaque12/c12-recomp/releases/latest): unzip it,
-run `c12.exe` and point it at your `.cue` file of the European release (SCES-03364). The release's `c12.exe` contains
-the game's recompiled code; no game data is included.
+Get the ready-to-play build from [Releases](https://github.com/spartaque12/c12-recomp/releases/latest), unzip it,
+and run the exe for your disc:
+
+* `c12_usa.exe`: the US release (SCUS-94666); 60 Hz, 30 game frames a second.
+* `c12.exe`: the European release (SCES-03364); 50 Hz, 25 game frames a second.
+
+The first time, point it at your `.cue` file. The release exes contain the game's recompiled code; no game data is
+included. Make the `.cue`/`.bin` image from your own disc with a disc-imaging tool that writes raw BIN/CUE (for
+example ImgBurn: "Create image file from disc"). This project does not link to or help with game images from
+anywhere else.
 
 ## Build from source
 
@@ -116,7 +124,7 @@ C = L2, Enter = Start, G = Select. XInput pads work at the same time (analog sti
 | Path | What |
 |---|---|
 | `tools/recomp/` | The recompiler: function discovery, jump tables, MIPS → C |
-| `gen/` | Generated C: main EXE (1704 functions) + 25 overlays (~3900), `*_map.txt` = function lists |
+| `gen/` | Generated on your machine by `build.ps1` from your disc (not in the repository): main EXE (1704 functions) + 25 overlays (~3900), `*_map.txt` = function lists |
 | `runtime/core.cpp` | Memory map, scheduler, IRQs, dispatch, interpreter fallback |
 | `runtime/bios.cpp`, `memcard.cpp` | High-level BIOS (no BIOS image needed), memory card image (file API + raw sectors) |
 | `runtime/gte.cpp` | GTE with widescreen projection |
@@ -126,7 +134,7 @@ C = L2, Enter = Start, G = Select. XInput pads work at the same time (analog sti
 | `runtime/game_c12.cpp` | Game-specific glue: fibres → native coroutines, frame pacing |
 | `runtime/savestate.cpp`, `costack.cpp`, `ctxswitch.asm` | Save states; coroutine stacks at fixed addresses |
 | `runtime/mods.cpp`, `c12_mod_api.h` | Mod loader and native mod API |
-| `re/main_decomp.c` | Ghidra decompilation of the EXE (reference for modding) |
+| `re/` | Local reverse-engineering notes and a Ghidra decompilation of the EXE, made from your own disc (not in the repository) |
 
 ## Modding
 
@@ -184,3 +192,9 @@ runtime (SteamVR, Oculus/Meta, WMR, Virtual Desktop...). Switch it on in the set
   `--load_state FILE`, or `--state_file FILE` with `--save_state_at FRAME` / `--load_state_at FRAME`;
   `--store_watch ADDR` logs writes to a guest address with call stacks. Mods must be built with `/GS-`
   (see `c12_mod_api.h`).
+
+## License
+
+The project's own code (recompiler, runtime, tools, mods) is under the [MIT License](LICENSE). C-12: Final Resistance
+and its code and data belong to their owners and are not part of this repository. Dear ImGui (MIT), xxHash
+(BSD-2-Clause) and the OpenXR loader (Apache-2.0 OR MIT) keep their own licences.
