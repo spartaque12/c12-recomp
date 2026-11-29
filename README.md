@@ -5,6 +5,20 @@ An unofficial fan project, not affiliated with or endorsed by Sony Interactive E
 The game's MIPS executable is translated ahead of time to C, compiled with MSVC and linked against a native
 runtime (`runtime/`). No game data is shipped: everything is read from your own disc image (`cue=` in `c12.ini`).
 
+## Screenshots
+
+Classic (the game's own renderer, 4:3) and remastered (native 3D renderer, 16:9), the same frame; Tab switches
+between them in game.
+
+![Classic vs remastered: alley](docs/screens/alley_compare.webp)
+
+![Classic vs remastered: street](docs/screens/street_compare.webp)
+
+| Classic | Remastered |
+|---|---|
+| <a href="docs/screens/alley_classic.jpg"><img src="docs/screens/alley_classic.jpg" width="420"></a> | <a href="docs/screens/alley_remastered.jpg"><img src="docs/screens/alley_remastered.jpg" width="420"></a> |
+| <a href="docs/screens/street_classic.jpg"><img src="docs/screens/street_classic.jpg" width="420"></a> | <a href="docs/screens/street_remastered.jpg"><img src="docs/screens/street_remastered.jpg" width="420"></a> |
+
 ## Download (you need your own disc)
 
 Get the ready-to-play build from [Releases](https://github.com/spartaque12/c12-recomp/releases/latest), unzip it,
