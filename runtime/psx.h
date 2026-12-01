@@ -17,7 +17,7 @@ struct Config {
     std::string cue_other;      // the other release's (c12.ini keeps both: cue= PAL, cue_usa= USA)
     std::string moddir = "mods";
     std::string memcard = "memcard1.mcd";
-    std::string hd_textures;    // DuckStation-style replacement pack directory
+    std::string hd_textures = "hd_textures";   // DuckStation-style replacement pack directory
     int scale = 4;              // internal resolution multiplier
     int widescreen = 1;         // 0 = 4:3, 1 = wide (see aspect)
     double aspect = 16.0 / 9.0; // the picture's shape when widescreen = 1; 0 = auto (the window's own shape)

@@ -40,7 +40,7 @@ static void parse_kv(const std::string& k, const std::string& v) {
 #endif
     else if (k == "mods") g_cfg.moddir = v;
     else if (k == "memcard") g_cfg.memcard = v;
-    else if (k == "hd_textures") g_cfg.hd_textures = v;
+    else if (k == "hd_textures") { if (!v.empty()) g_cfg.hd_textures = v; }   // empty (saved by older builds): the default folder
     else if (k == "hd_enabled") I(g_cfg.hd_enabled);
     else if (k == "interp") I(g_cfg.interp);
     else if (k == "present_linear") I(g_cfg.present_linear);
