@@ -1,5 +1,7 @@
 # C-12: Final Resistance (PS1) — static recompilation
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 An unofficial fan project, not affiliated with or endorsed by Sony Interactive Entertainment.
 
 The game's MIPS executable is translated ahead of time to C, compiled with MSVC and linked against a native
@@ -32,6 +34,10 @@ included. Make the `.cue`/`.bin` image from your own disc with a disc-imaging to
 example ImgBurn: "Create image file from disc"). This project does not link to or help with game images from
 anywhere else.
 
+**With [RecompLauncher](https://recomplauncher.com):** install it from the launcher and pick your `.cue` on the
+setup screen; either release works, and the launcher starts the right exe for it (`--disc <path to .cue>`). Its
+settings, memory card backups and folders come from `recomplauncher.json`.
+
 ## Build from source
 
 The repository itself contains **no game data and no game code**: the recompiled sources (`gen/`) are produced on
@@ -57,6 +63,7 @@ Unpack it so the `.png` files sit directly in the `hd_textures` folder, not in a
 ## Run / build
 
     build\c12.exe                 # play (settings in c12.ini; any key can be overridden: --scale 6)
+    build\c12.exe --disc X.cue    # play this disc, either release (the other region's exe takes over)
     .\build.ps1                   # regenerate gen\*.c from the disc EXE and rebuild
     .\build.ps1 -NoRecomp         # rebuild the runtime only
 

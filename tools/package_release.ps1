@@ -1,0 +1,26 @@
+# Pack a release zip: both exes, recomplauncher.json at the top (RecompLauncher reads it there), the mods and the
+# docs. Never game data, and never a c12.ini, saves or states: an update unpacks over the player's folder.
+#   powershell -File tools\package_release.ps1 -Version 1.2.0     ->  dist\C12Recomp-v1.2.0-Windows-x64.zip
+param([Parameter(Mandatory)][string]$Version)
+$ErrorActionPreference = "Stop"
+$root = Split-Path $PSScriptRoot
+$name = "C12Recomp-v$($Version.TrimStart('v'))-Windows-x64"
+$stage = "$root\dist\$name"
+if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+New-Item -ItemType Directory -Force "$stage\mods" | Out-Null
+
+foreach ($f in "c12.exe", "c12_usa.exe") {
+    if (Test-Path "$root\$f") { Copy-Item "$root\$f" $stage } else { Write-Warning "$f not built: build.ps1$(if ($f -eq 'c12_usa.exe') { ' -Region USA' })" }
+}
+if (-not (Test-Path "$stage\c12.exe") -and -not (Test-Path "$stage\c12_usa.exe")) { throw "no exe to pack" }
+foreach ($f in "recomplauncher.json", "c12.ini.example", "README.md", "LICENSE") { Copy-Item "$root\$f" $stage }
+Get-ChildItem "$root\mods" -Filter *.dll -ErrorAction SilentlyContinue | Copy-Item -Destination "$stage\mods"
+
+# the manifest must parse, or the launcher skips it whole
+Get-Content "$root\recomplauncher.json" -Raw | ConvertFrom-Json | Out-Null
+
+$zip = "$root\dist\$name.zip"
+if (Test-Path $zip) { Remove-Item $zip }
+Compress-Archive -Path "$stage\*" -DestinationPath $zip
+Remove-Item -Recurse -Force $stage
+Write-Host "$zip"
