@@ -14,7 +14,10 @@ foreach ($f in "c12.exe", "c12_usa.exe") {
 }
 if (-not (Test-Path "$stage\c12.exe") -and -not (Test-Path "$stage\c12_usa.exe")) { throw "no exe to pack" }
 foreach ($f in "recomplauncher.json", "c12.ini.example", "README.md", "LICENSE") { Copy-Item "$root\$f" $stage }
-Get-ChildItem "$root\mods" -Filter *.dll -ErrorAction SilentlyContinue | Copy-Item -Destination "$stage\mods"
+# the shipped mods only: not example_mod.dll or the VR test runtime that also sit in mods\
+foreach ($f in "first_person.dll", "vr.dll", "openxr_loader.dll") {
+    if (Test-Path "$root\mods\$f") { Copy-Item "$root\mods\$f" "$stage\mods" } else { Write-Warning "mods\$f missing" }
+}
 
 # the manifest must parse, or the launcher skips it whole
 Get-Content "$root\recomplauncher.json" -Raw | ConvertFrom-Json | Out-Null
