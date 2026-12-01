@@ -98,9 +98,13 @@ C = L2, Enter = Start, G = Select. XInput pads work at the same time (analog sti
   `n3_depth_ps1`.
 * Internal resolution up to many times native (`scale`), optional bilinear filtering and DuckStation `texupload-*`
   HD texture packs (`hd_textures`).
-* Widescreen 16:9: real wider field of view. The view-frustum corner rays (80065db8) are widened so geometry at the
-  screen edges isn't culled. Screen-facing effects (lamp glows) stay on their lamps at any aspect ratio and field of
-  view. HUD, menus, inventory and map panels are re-proportioned and anchored automatically (`hud_fix`).
+* Widescreen and ultrawide: real wider field of view at any aspect ratio from 4:3 to 32:9. `widescreen=1` turns it
+  on and `aspect` gives the shape: `16:9` (default), `21:9`, `32:9` (experimental), any `W:H` such as `3440x1440`,
+  a number, or `auto` to fill the window or monitor whatever its shape (the setting for ultrawide monitors: a
+  3440x1440 panel is 2.39:1, not exactly 21:9). Also in the menu ("Aspect ratio") and on the command line
+  (`--aspect 21:9`). The view-frustum corner rays (80065db8) are widened so geometry at the screen edges isn't
+  culled. Screen-facing effects (lamp glows) stay on their lamps at any aspect ratio and field of view. HUD, menus,
+  inventory and map panels are re-proportioned and anchored automatically (`hud_fix`).
 * Menus: item icons are drawn by the native renderer with perspective-correct textures, steady sub-pixel positions and
   smooth spinning.
 

@@ -110,8 +110,16 @@ that change the camera (first person, VR) change both renderers.
 
 ## 6. Widescreen
 
-- **Projection:** the GTE's horizontal projection is narrowed by 3/4, which shows a wider horizontal view at
-  the same vertical one.
+- **Projection:** the GTE's horizontal projection is narrowed by (4/3) / aspect (`g_ws_scale`: 3/4 at 16:9,
+  4/7 at 21:9), which shows a wider horizontal view at the same vertical one. The aspect is `aspect` in c12.ini
+  (16:9 by default, or the window's own shape with `aspect=auto`), kept within 4:3 to 32:9; `video_aspect()`
+  is the one place that knows it, and everything else (frustum rays, native renderer, HUD layout, window
+  viewport) follows `g_ws_scale` linearly.
+- **Saturation flag:** the game throws away polygons whose projected X saturates (far off-screen). Up to 16:9
+  the flag is raised exactly when the original 4:3 projection would have raised it. Wider than that, the 4:3
+  test would reach into the sides of the picture, so the tested X is scaled by `g_ws_scale / 0.75`: the
+  off-screen margin stays what it is at 16:9. `ws_flags=2` restores the strict 4:3 test for comparison
+  (`ws_flags=0` tests the squeezed coordinate).
 - **Visibility:** the game culls by four frustum corner rays built from a fixed 160x120 half-screen (80065db8).
   Widening those rays is enough for the extra screen area to get its geometry.
 - **HUD and menus** (`hud_fix`): 2D layers are recognised (the HUD's own small ordering table, or any list

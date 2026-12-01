@@ -3,7 +3,8 @@ cue=C:\path\to\C-12 - Final Resistance (Europe).cue
 
 # --- video ---
 scale=4            # internal resolution multiplier
-widescreen=1       # 16:9 field of view
+widescreen=1       # 0 = 4:3, 1 = wide field of view (its shape: aspect)
+aspect=16:9        # 16:9, 21:9, 32:9, any W:H (3440x1440) or a number; auto = the window's shape (ultrawide)
 hud_fix=1          # keep HUD/menus in proportion in widescreen
 level3d=1          # native 3D renderer for the level (depth buffer)
 filter=0           # bilinear filtering of original textures

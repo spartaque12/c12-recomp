@@ -795,7 +795,7 @@ static void hw_present(const GpuDisplay& d) {
     ctx->OMSetRenderTargets(1, &bb_rtv, nullptr);
     ctx->ClearRenderTargetView(bb_rtv, clear);
     if (!d.blank && bb_w > 0 && bb_h > 0) {
-        double aspect = g_cfg.widescreen ? 16.0 / 9.0 : 4.0 / 3.0;
+        double aspect = video_aspect();
         float vw = (float)bb_w, vh = (float)(bb_w / aspect);
         if (vh > bb_h) { vh = (float)bb_h; vw = (float)(bb_h * aspect); }
         D3D11_VIEWPORT vp = {(bb_w - vw) / 2, (bb_h - vh) / 2, vw, vh, 0, 1};
@@ -865,7 +865,7 @@ static bool hw_screenshot(const GpuDisplay& d, const char* path) {
     int w = std::min(d.w, 1024 - d.x) * S / step, h = std::min(d.h, 512 - d.y) * S / step;
     for (auto& p : px) p = 0xFF000000u | ((p & 255) << 16) | (p & 0xFF00) | ((p >> 16) & 255);
     // resample to the aspect ratio the window would show
-    int ow = (int)(h * (g_cfg.widescreen ? 16.0 / 9.0 : 4.0 / 3.0) + 0.5);
+    int ow = (int)(h * video_aspect() + 0.5);
     std::vector<u32> out((size_t)ow * h);
     for (int y = 0; y < h; y++)
         for (int x = 0; x < ow; x++) out[(size_t)y * ow + x] = px[(size_t)y * w + (size_t)x * w / ow];

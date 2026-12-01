@@ -196,7 +196,9 @@ static int api_vr_render(const C12VrView* views, float upm, int w, int h, C12VrI
     }
     // the window's picture (menus, loading screens, films)
     GpuDisplay d = gpu_display();
-    int cw = 1280, ch = g_cfg.widescreen ? 720 : 960;
+    double va = video_aspect();   // 1280 wide up to 16:9 (960 / 720 high), 720 high beyond
+    int cw = 1280, ch = (int)lround(1280 / va);
+    if (va > 16.0 / 9.0) { ch = 720; cw = (int)lround(720 * va); }
     if (!d.blank && hw_xtarget_make(6, cw, ch)) { hw_xtarget_copy_display(6, d); out->cinema = hw_xtarget_texture(6); out->cinema_w = cw; out->cinema_h = ch; }
     int ax, ay, aw, ah, ox, oy;
     VrCamInfo ci;

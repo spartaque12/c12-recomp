@@ -52,13 +52,16 @@
       "defaults": { "scale": "4" }
     },
     {
-      "id": "widescreen", "label": "Widescreen", "group": "Video",
-      "help": "16:9 shows more of the world at the sides, not a stretched picture.",
+      "id": "widescreen", "label": "Aspect ratio", "group": "Video",
+      "help": "Wider shows more of the world at the sides, not a stretched picture. Fill the screen follows the window or monitor, whatever its shape: the one for ultrawide monitors.",
       "choices": [
         { "label": "4:3", "set": { "widescreen": "0" } },
-        { "label": "16:9", "set": { "widescreen": "1" } }
+        { "label": "16:9", "set": { "widescreen": "1", "aspect": "16:9" } },
+        { "label": "21:9", "set": { "widescreen": "1", "aspect": "21:9" } },
+        { "label": "32:9 (experimental)", "set": { "widescreen": "1", "aspect": "32:9" } },
+        { "label": "Fill the screen (ultrawide)", "set": { "widescreen": "1", "aspect": "auto" } }
       ],
-      "defaults": { "widescreen": "1" }
+      "defaults": { "widescreen": "1", "aspect": "16:9" }
     },
     {
       "id": "hud_fix", "label": "HUD in proportion", "group": "Video",
@@ -121,7 +124,9 @@
         { "label": "1280 x 720", "set": { "width": "1280", "height": "720" } },
         { "label": "1600 x 900", "set": { "width": "1600", "height": "900" } },
         { "label": "1920 x 1080", "set": { "width": "1920", "height": "1080" } },
-        { "label": "2560 x 1440", "set": { "width": "2560", "height": "1440" } }
+        { "label": "2560 x 1440", "set": { "width": "2560", "height": "1440" } },
+        { "label": "2560 x 1080", "set": { "width": "2560", "height": "1080" } },
+        { "label": "3440 x 1440", "set": { "width": "3440", "height": "1440" } }
       ],
       "defaults": { "width": "1280", "height": "720" }
     },
