@@ -368,6 +368,16 @@ void plat_audio_push(const float* lr, int frames) {
             int maxq = (g_cfg.audio_latency_ms * 4 * 44100 / 1000) / ABUF_FRAMES + 2;
             if (maxq > ABUF_COUNT - 2) maxq = ABUF_COUNT - 2;
             if ((int)st.BuffersQueued < maxq && !g_turbo) {
+                // The game makes a frame of sound at once and then sleeps, so without a cushion the queue swings
+                // between empty and one frame: any hitch longer than that runs it dry and clicks. When it has run
+                // dry (start, hitch, pause, state load), restart behind audio_latency_ms of silence.
+                if (st.BuffersQueued == 0) {
+                    static const float silence[ABUF_FRAMES * 2] = {};
+                    XAUDIO2_BUFFER z = {};
+                    z.AudioBytes = sizeof silence;
+                    z.pAudioData = (const BYTE*)silence;
+                    for (int k = g_cfg.audio_latency_ms * 44100 / 1000 / ABUF_FRAMES; k > 0; k--) g_src->SubmitSourceBuffer(&z);
+                }
                 XAUDIO2_BUFFER b = {};
                 b.AudioBytes = ABUF_FRAMES * 8;
                 b.pAudioData = (const BYTE*)g_abuf[g_abuf_idx];

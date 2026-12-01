@@ -27,6 +27,9 @@ struct Voice {
     bool repeat_set;
 };
 static Voice g_v[24];
+// smoothed voice volumes (L, R) heading for the registers' values; not in save states: they snap on start
+static float g_vol_cur[24][2];
+static bool g_vol_cur_ok[24];
 static u32 g_noise = 1, g_noise_cnt;
 static s64 g_spu_time;
 static s64 g_spu_frac;
@@ -217,7 +220,14 @@ static void gen_sample(float* out) {
         s = s * (float)v.env / 32768.0f;
         v.last = (s32)s;
         g_reg[(i * 16 + 12) >> 1] = (u16)v.env;
-        float vl = s * vol_of(g_reg[(i * 16) >> 1]), vr = s * vol_of(g_reg[(i * 16 + 2) >> 1]);
+        // The game re-pans positional sounds every frame or two (moving the camera by the save point):
+        // applied in one step, each change clicks on a low steady tone. Glide to the new volume over ~1 ms.
+        float tl = vol_of(g_reg[(i * 16) >> 1]), tr = vol_of(g_reg[(i * 16 + 2) >> 1]);
+        float* cv = g_vol_cur[i];
+        if (!g_vol_cur_ok[i]) { cv[0] = tl; cv[1] = tr; g_vol_cur_ok[i] = true; }
+        cv[0] += (tl - cv[0]) * (1.0f / 44.0f);
+        cv[1] += (tr - cv[1]) * (1.0f / 44.0f);
+        float vl = s * cv[0], vr = s * cv[1];
         l += vl; r += vr;
         if (g_eon & (1u << i)) { rl += vl; rr += vr; }
     }
@@ -353,6 +363,7 @@ void spu_write(u32 addr, u32 val) {
                 vc.env = 0;
                 vc.env_cnt = 0;
                 vc.on = true;
+                g_vol_cur_ok[i] = false;   // a new sound starts at its own volume, no glide
                 g_endx &= ~(1u << i);
                 decode_block(vc, i);
                 vc.pos = 0;
@@ -423,4 +434,5 @@ void spu_state(StateIO& s) {
     s.pod(g_spu_time); s.pod(g_spu_frac);
     s.pod(g_rv_base); s.pod(g_rv_cur); s.pod(g_rv_phase); s.pod(g_rv_out); s.pod(g_rv_in_acc);
     s.pod(g_cd); s.pod(g_cd_r); s.pod(g_cd_w); s.pod(g_cd_started); s.pod(g_cd_hist); s.pod(g_cd_phase);
+    memset(g_vol_cur_ok, 0, sizeof g_vol_cur_ok);   // after a load the volumes snap to the loaded registers
 }
