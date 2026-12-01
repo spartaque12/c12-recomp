@@ -19,7 +19,8 @@ struct Config {
     std::string memcard = "memcard1.mcd";
     std::string hd_textures;    // DuckStation-style replacement pack directory
     int scale = 4;              // internal resolution multiplier
-    int widescreen = 1;         // 0 = 4:3, 1 = 16:9 (game hack)
+    int widescreen = 1;         // 0 = 4:3, 1 = wide (see aspect)
+    double aspect = 16.0 / 9.0; // the picture's shape when widescreen = 1; 0 = auto (the window's own shape)
     int filter = 0;             // texture filtering
     int vsync = 1;
     int fullscreen = 0;
@@ -51,6 +52,10 @@ struct Config {
     int binds[16][2] = {};      // virtual-key codes per PSX button (bit order of the pad word)
 };
 extern Config g_cfg;
+// The picture's aspect ratio in effect (4:3 when widescreen is off, else `aspect` or the window's shape; kept
+// within 4:3 .. 32:9), and the projection's horizontal squeeze (g_ws_scale) set from it.
+double video_aspect();
+void video_update_aspect();
 
 // ---- core / scheduler ------------------------------------------------
 extern Ctx g_ctx;
@@ -142,6 +147,7 @@ void mdec_dma_out(u32 madr, u32 bcr, u32 chcr);
 
 // ---- platform (window / audio / input) ------------------------------
 bool plat_init();
+bool plat_client_size(int& w, int& h);   // the window's client area; false without a window (headless, minimised)
 void plat_pump();
 void plat_shutdown();
 void plat_audio_push(const float* lr, int frames);

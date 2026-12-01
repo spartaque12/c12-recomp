@@ -500,6 +500,13 @@ bool plat_init() {
     return true;
 }
 
+bool plat_client_size(int& w, int& h) {
+    RECT rc;
+    if (!g_hwnd || IsIconic(g_hwnd) || !GetClientRect(g_hwnd, &rc) || rc.right <= 0 || rc.bottom <= 0) return false;
+    w = rc.right; h = rc.bottom;
+    return true;
+}
+
 static double g_next_frame;
 
 void plat_pump() {
@@ -509,6 +516,7 @@ void plat_pump() {
         DispatchMessage(&msg);
     }
     update_capture();
+    if (g_cfg.aspect == 0) video_update_aspect();   // aspect=auto: follow the window as it's resized
     // pace to the emulated refresh rate
     double period = C12_NTSC ? 1.0 / 59.94 : 1.0 / 49.76;
     double now = plat_time();
@@ -530,7 +538,7 @@ void plat_present_sw(const u32* bgra, int w, int h) {
     RECT rc;
     GetClientRect(g_hwnd, &rc);
     int cw = rc.right, ch = rc.bottom;
-    double aspect = g_cfg.widescreen ? 16.0 / 9.0 : 4.0 / 3.0;
+    double aspect = video_aspect();
     int dw = cw, dh = (int)(cw / aspect);
     if (dh > ch) { dh = ch; dw = (int)(ch * aspect); }
     BITMAPINFO bi = {};

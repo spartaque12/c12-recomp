@@ -104,7 +104,9 @@ static void mat_mul(Ctx* c, int mbase, int tbase, s32 v1, s32 v2, s32 v3, int sh
 }
 
 float g_ws_scale = 1.0f;
-int g_ws_flags = 1;  // saturation flags as in the original 4:3 projection
+// X-saturation flag in widescreen: 1 = as the original 4:3 projection, its off-screen margin held at the 16:9
+// size for anything wider (see rtp); 2 = the strict 4:3 test at any aspect; 0 = from the squeezed coordinate
+int g_ws_flags = 1;
 float g_fov_mult = 1.0f;   // field-of-view multiplier set by mods (1 = the game's own)
 float g_gte_h = 1.0f;   // current projection distance
 int g_ws_view = 0;   // experimental: expose squeezed view-space X to the game
@@ -175,9 +177,14 @@ static void rtp(Ctx* c, int v, int sh, int lm, bool last) {
     s32 isx, isy = lmG(c, 2, sy);
     if (ir1 != IR1 && g_ws_flags && !spr) {
         // Widescreen: the game uses the X-saturation flag to throw away polygons that reach far
-        // off-screen (e.g. the hero's head while the camera sits inside it). Raise the flag exactly
-        // when the original 4:3 projection would have, but output the squeezed coordinate.
-        lmG(c, 1, ((s64)C[24] + (s64)IR1 * q) >> 16);
+        // off-screen (e.g. the hero's head while the camera sits inside it). Up to 16:9 the flag is
+        // raised exactly when the original 4:3 projection would have, but the squeezed coordinate is
+        // output. Wider than 16:9 that test would reach into the sides of the picture (near walls and
+        // floors popping out there), so the tested X is scaled to keep the off-screen margin at its
+        // 16:9 size (f = 1 at 16:9: the same test). ws_flags=2 keeps the strict 4:3 test at any aspect.
+        float f = g_ws_scale / 0.75f;
+        s64 tx = (g_ws_flags == 2 || f >= 1.0f) ? (s64)IR1 : (s64)lrintf((float)IR1 * f);
+        lmG(c, 1, ((s64)C[24] + tx * q) >> 16);
         isx = sx > 0x3FF ? 0x3FF : sx < -0x400 ? -0x400 : (s32)sx;
     } else isx = lmG(c, 1, sx);
     D[12] = D[13];

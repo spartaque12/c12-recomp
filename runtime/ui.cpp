@@ -5,6 +5,7 @@
 #include <d3d11.h>
 #include "ui.h"
 #include "savestate.h"
+#include <math.h>
 #include "../third_party/imgui/imgui.h"
 int mods_ui_count();
 void mods_ui();
@@ -47,12 +48,13 @@ void settings_defaults() {
 }
 
 void settings_apply() {
-    g_ws_scale = g_cfg.widescreen ? 0.75f : 1.0f;
+    video_update_aspect();
     core_set_bias(g_cfg.cpu_bias);
     hw_set_scale(g_cfg.scale);
 }
 
 // The presentation-only part of the configuration: what the classic/remastered key swaps.
+// (aspect stays out: classic turns widescreen off, which is 4:3 whatever the aspect says.)
 static void copy_look(Config& d, const Config& s) {
     d.scale = s.scale; d.widescreen = s.widescreen; d.filter = s.filter;
     d.hd_enabled = s.hd_enabled; d.present_linear = s.present_linear; d.audio_interp = s.audio_interp; d.interp = s.interp;
@@ -84,7 +86,16 @@ void settings_save(const char* path) {
     fprintf(f, "\n# --- video ---\n");
 #endif
     fprintf(f, "scale=%d            # internal resolution multiplier\n", c.scale);
-    fprintf(f, "widescreen=%d       # 16:9 field of view\n", c.widescreen);
+    fprintf(f, "widescreen=%d       # 0 = 4:3, 1 = wide field of view (its shape: aspect)\n", c.widescreen);
+    {
+        char a[32];
+        if (!(c.aspect > 0)) snprintf(a, sizeof a, "auto");
+        else if (fabs(c.aspect - 16.0 / 9.0) < 0.001) snprintf(a, sizeof a, "16:9");
+        else if (fabs(c.aspect - 21.0 / 9.0) < 0.001) snprintf(a, sizeof a, "21:9");
+        else if (fabs(c.aspect - 32.0 / 9.0) < 0.001) snprintf(a, sizeof a, "32:9");
+        else snprintf(a, sizeof a, "%.4f", c.aspect);
+        fprintf(f, "aspect=%-11s # 16:9, 21:9, 32:9, any W:H (3440x1440) or a number; auto = the window's shape (ultrawide)\n", a);
+    }
     fprintf(f, "hud_fix=%d          # keep HUD/menus in proportion in widescreen\n", g_hud_fix);
     { extern float g_turret_sens; fprintf(f, "turret_sens=%.2f   # mouse turning speed on gun turrets\n", g_turret_sens); }
     { extern int g_smooth_present; fprintf(f, "smooth_present=%d   # a picture per monitor refresh, blended\n", g_smooth_present); }
@@ -190,8 +201,30 @@ static void draw_menu() {
             ImGui::SameLine();
             ImGui::TextDisabled("(%dx%d)", 512 * g_cfg.scale, 256 * g_cfg.scale);
             bool b;
-            b = g_cfg.widescreen; if (ImGui::Checkbox("Widescreen 16:9 (true field of view)", &b)) { g_cfg.widescreen = b; changed = true; }
+            {   // aspect ratio: widescreen (the switch) + aspect (the shape, 0 = the window's own)
+                static const char* const names[5] = {"4:3", "16:9", "21:9", "32:9 (experimental)", "Fill the window (ultrawide)"};
+                static const double shapes[5] = {0, 16.0 / 9.0, 21.0 / 9.0, 32.0 / 9.0, 0};
+                int cur = -1;
+                if (!g_cfg.widescreen) cur = 0;
+                else if (!(g_cfg.aspect > 0)) cur = 4;
+                else for (int i = 1; i <= 3; i++) if (fabs(g_cfg.aspect - shapes[i]) < 0.001) cur = i;
+                char custom[32];
+                snprintf(custom, sizeof custom, "Custom (%.3f)", g_cfg.aspect);   // an aspect= typed into c12.ini
+                ImGui::SetNextItemWidth(260 * g_ui_scale);
+                if (ImGui::BeginCombo("Aspect ratio", cur >= 0 ? names[cur] : custom)) {
+                    for (int i = 0; i < 5; i++)
+                        if (ImGui::Selectable(names[i], i == cur)) {
+                            g_cfg.widescreen = i != 0;
+                            if (i) g_cfg.aspect = shapes[i];
+                            changed = true;
+                        }
+                    ImGui::EndCombo();
+                }
+                ImGui::SameLine(); ImGui::TextDisabled("(true field of view)");
+            }
+            ImGui::BeginDisabled(!g_cfg.widescreen);
             b = g_hud_fix; if (ImGui::Checkbox("Keep HUD and menus in proportion", &b)) g_hud_fix = b;
+            ImGui::EndDisabled();
             { extern int g_level3d; b = g_level3d; if (ImGui::Checkbox("Native 3D renderer (real depth buffer, no wobble)", &b)) g_level3d = b; }
             ImGui::SameLine(); ImGui::TextDisabled("(level, characters, objects, effects; remastered only)");
             { extern int g_smooth_present; b = g_smooth_present; if (ImGui::Checkbox("Smooth motion at the monitor's refresh rate", &b)) g_smooth_present = b; }

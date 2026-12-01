@@ -8,6 +8,26 @@
 #include "ui.h"
 #include "savestate.h"
 #include <direct.h>
+#include <math.h>
+
+// aspect= : "auto" (0: the window's shape), "21:9" / "3440x1440" / "64/27", or a number (2.37).
+// Anything else is 16:9.
+static double parse_aspect(const std::string& v) {
+    const double def = 16.0 / 9.0;
+    if (_stricmp(v.c_str(), "auto") == 0) return 0;
+    const char* s = v.c_str();
+    char* e = nullptr;
+    double a = strtod(s, &e);
+    if (e == s) return def;
+    while (*e == ' ' || *e == '\t') e++;
+    if (*e == ':' || *e == 'x' || *e == 'X' || *e == '/') {
+        const char* s2 = e + 1;
+        double b = strtod(s2, &e);
+        if (e == s2 || !(b > 0)) return def;
+        a /= b;
+    } else if (a == 0) return 0;   // aspect=0: auto
+    return a > 0 && a < 1000 ? a : def;
+}
 
 static void parse_kv(const std::string& k, const std::string& v) {
     auto I = [&](int& d) { d = atoi(v.c_str()); };
@@ -69,6 +89,7 @@ static void parse_kv(const std::string& k, const std::string& v) {
     else if (k.rfind("n3_", 0) == 0) { extern void n3_option(const char*, const char*); n3_option(k.c_str(), v.c_str()); }
     else if (k == "scale") I(g_cfg.scale);
     else if (k == "widescreen") I(g_cfg.widescreen);
+    else if (k == "aspect") g_cfg.aspect = parse_aspect(v);
     else if (k == "filter") I(g_cfg.filter);
     else if (k == "vsync") I(g_cfg.vsync);
     else if (k == "fullscreen") I(g_cfg.fullscreen);
@@ -111,6 +132,32 @@ static void load_ini(const char* path) {
 void gpu_set_backend(GpuBackend* b);
 extern float g_ws_scale;
 u32 g_peek_ptr, g_peek_off;
+
+// The one place that knows the picture's shape. widescreen = 0: 4:3. Else `aspect`, or with aspect = auto (0)
+// the window's own shape (the configured window size while there is no window: headless, start-up).
+// Narrower than 4:3 stays 4:3 (letterboxed); wider than 32:9 stays 32:9.
+double video_aspect() {
+    if (!g_cfg.widescreen) return 4.0 / 3.0;
+    double a = g_cfg.aspect;
+    if (!(a > 0)) {
+        static double seen;   // the window's last known shape: kept while it's minimised
+        int w = 0, h = 0;
+        if (plat_client_size(w, h)) seen = (double)w / h;
+        a = seen > 0 ? seen : g_cfg.win_w > 0 && g_cfg.win_h > 0 ? (double)g_cfg.win_w / g_cfg.win_h : 16.0 / 9.0;
+    }
+    if (a < 4.0 / 3.0) a = 4.0 / 3.0;
+    if (a > 32.0 / 9.0) a = 32.0 / 9.0;
+    return a;
+}
+
+// The GTE's horizontal squeeze for that shape: 4:3 / aspect. Exactly 1 at 4:3 (code tests != 1.0f for
+// "widescreen is on") and exactly 0.75 at 16:9.
+void video_update_aspect() {
+    double a = video_aspect();
+    if (!g_cfg.widescreen || fabs(a - 4.0 / 3.0) < 1e-6) g_ws_scale = 1.0f;
+    else if (fabs(a - 16.0 / 9.0) < 1e-6) g_ws_scale = 0.75f;
+    else g_ws_scale = (float)((4.0 / 3.0) / a);
+}
 
 // Double-click friendly start-up: run from wherever c12.ini lives (next to the exe or one level up),
 // so the relative paths (hd_textures, mods, saves) resolve no matter how the program was launched.
@@ -248,9 +295,10 @@ int main(int argc, char** argv) {
 #endif
         return 1;
     }
-    g_ws_scale = g_cfg.widescreen ? 0.75f : 1.0f;
+    video_update_aspect();
     if (picked) settings_save("c12.ini");
     if (!plat_init()) { fail("Could not create the game window."); return 1; }
+    video_update_aspect();   // again: aspect=auto follows the window that now exists
     bios_init();
     timers_init();
     gpu_init();
