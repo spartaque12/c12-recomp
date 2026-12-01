@@ -149,6 +149,43 @@ static bool pick_disc() {
     return ok;
 }
 
+// One Windows command-line argument, quoted so the program it's passed to reads it back unchanged.
+static std::string quote_arg(const std::string& a) {
+    if (!a.empty() && a.find_first_of(" \t\"") == std::string::npos) return a;
+    std::string q = "\"";
+    size_t bs = 0;
+    for (char ch : a) {
+        if (ch == '\\') { bs++; continue; }
+        if (ch == '"') q.append(bs * 2 + 1, '\\');
+        else q.append(bs, '\\');
+        bs = 0;
+        q += ch;
+    }
+    q.append(bs * 2, '\\');
+    return q + "\"";
+}
+
+// --disc names a disc of either release (RecompLauncher passes the player's copy this way). When it's the
+// other release's, its program (c12.exe or c12_usa.exe, beside this one) plays it with the same arguments.
+// Returns false if that program isn't there; otherwise exits with its exit code.
+static bool play_with_other_release(int argc, char** argv) {
+    char exe[MAX_PATH];
+    GetModuleFileNameA(nullptr, exe, MAX_PATH);
+    std::string other = exe;
+    other.erase(other.find_last_of("\\/") + 1);
+    other += C12_NTSC ? "c12.exe" : "c12_usa.exe";
+    if (GetFileAttributesA(other.c_str()) == INVALID_FILE_ATTRIBUTES) return false;
+    std::string cmd = quote_arg(other);
+    for (int i = 1; i < argc; i++) cmd += " " + quote_arg(argv[i]);
+    STARTUPINFOA si = {sizeof si};
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessA(other.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return false;
+    WaitForSingleObject(pi.hProcess, INFINITE);   // stay running, so whoever started us sees the game's exit code
+    DWORD code = 1;
+    GetExitCodeProcess(pi.hProcess, &code);
+    exit((int)code);
+}
+
 int main(int argc, char** argv) {
     // crashes: note the exception and where it happened in c12.log
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG {
@@ -166,9 +203,11 @@ int main(int argc, char** argv) {
     settings_defaults();
     load_ini("c12.ini");
     bool sw = false, hw = false, save_cfg = false;
+    std::string disc;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         if (a == "--headless") g_cfg.headless = 1;
+        else if (a == "--disc" && i + 1 < argc) disc = argv[++i];
         else if (a == "--sw") sw = true;
         else if (a == "--hw") hw = true;
         else if (a == "--save-config") save_cfg = true;
@@ -183,6 +222,7 @@ int main(int argc, char** argv) {
         else if (a.rfind("--", 0) == 0 && i + 1 < argc) parse_kv(a.substr(2), argv[i + 1]), i++;
     }
     if (save_cfg) { settings_save("c12.ini"); return 0; }
+    if (!disc.empty()) g_cfg.cue = disc;   // this run's disc; c12.ini keeps its own
     bool picked = false;
     if (g_cfg.cue.empty() || GetFileAttributesA(g_cfg.cue.c_str()) == INVALID_FILE_ATTRIBUTES) {
         if (g_cfg.headless || !pick_disc()) { fail(C12_NTSC ? "No disc image selected. Set cue_usa=<path to .cue> in c12.ini." : "No disc image selected. Set cue=<path to .cue> in c12.ini."); return 1; }
@@ -193,6 +233,12 @@ int main(int argc, char** argv) {
     { extern void profiler_start(); profiler_start(); }
     if (!cdrom_init(g_cfg.cue)) { fail(("Cannot open the disc image:\n" + g_cfg.cue + "\n(the .bin files must be next to the .cue)").c_str()); return 1; }
     std::vector<u8> exe;
+    if (!disc.empty()) {
+        u32 lba, size;
+        if (!cdrom_find_file(C12_NTSC ? "SCUS_946.66" : "SCES_033.64", &lba, &size) &&
+            cdrom_find_file(C12_NTSC ? "SCES_033.64" : "SCUS_946.66", &lba, &size))
+            play_with_other_release(argc, argv);   // returns only if that program is missing
+    }
 #ifdef C12_USA
     if (!cdrom_read_file("SCUS_946.66", exe) || !load_exe_mem(exe.data(), exe.size())) {
         fail("This disc is not C-12: Final Resistance (USA, SCUS-94666). c12_usa.exe plays the US release (cue_usa= in c12.ini); c12.exe the European one.");
