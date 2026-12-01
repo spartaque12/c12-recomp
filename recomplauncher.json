@@ -1,0 +1,246 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "C-12: Final Resistance",
+  "repo": "spartaque12/c12-recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your disc image of the European (SCES-03364) or US (SCUS-94666) release: pick the .cue file, with its .bin tracks beside it.",
+      "formats": [{ "type": "file", "extensions": ["cue"] }],
+      "check": { "ids": ["SCES-03364", "SCUS-94666"] }
+    }
+  ],
+  "start": {
+    "program": ["c12.exe", "c12_usa.exe"],
+    "args": ["--disc", "{input:game}"]
+  },
+  "config": [
+    { "id": "main", "format": "ini", "file": [{ "path": "{install}/c12.ini" }] }
+  ],
+  "saves": ["{install}/saves"],
+  "folders": {
+    "saves": [{ "path": "{install}/saves" }],
+    "hd_textures": [{ "path": "{install}/hd_textures" }],
+    "mods": [{ "path": "{install}/mods" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Memory card", "help": "Your memory card (card1.mcd), readable by emulators.", "open": "saves" },
+    { "id": "hd_textures", "label": "HD textures", "help": "Unpack a DuckStation texupload-* pack here, with the .png files directly in this folder.", "open": "hd_textures" },
+    { "id": "mods", "label": "Mods", "help": "Native mods (.dll) and disc file replacements (mods\\disc).", "open": "mods" }
+  ],
+  "exit_codes": {
+    "0": "ok",
+    "1": "It couldn't start. Its message says why: most often the disc image, whose .bin files must be next to the .cue. Pick your copy again on the game's page."
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } }
+  },
+  "groups": [{ "id": "Advanced", "advanced": true }],
+  "settings": [
+    {
+      "id": "scale", "label": "Resolution", "group": "Video",
+      "help": "How many times the PlayStation's resolution the game draws at.",
+      "choices": [
+        { "label": "Original", "set": { "scale": "1" } },
+        { "label": "2x", "set": { "scale": "2" } },
+        { "label": "3x", "set": { "scale": "3" } },
+        { "label": "4x", "set": { "scale": "4" } },
+        { "label": "6x", "set": { "scale": "6" } },
+        { "label": "8x", "set": { "scale": "8" } }
+      ],
+      "defaults": { "scale": "4" }
+    },
+    {
+      "id": "widescreen", "label": "Widescreen", "group": "Video",
+      "help": "16:9 shows more of the world at the sides, not a stretched picture.",
+      "choices": [
+        { "label": "4:3", "set": { "widescreen": "0" } },
+        { "label": "16:9", "set": { "widescreen": "1" } }
+      ],
+      "defaults": { "widescreen": "1" }
+    },
+    {
+      "id": "hud_fix", "label": "HUD in proportion", "group": "Video",
+      "help": "Keeps the HUD and menus their original shape in widescreen.",
+      "when": { "widescreen": "1" },
+      "choices": [
+        { "label": "Off", "set": { "hud_fix": "0" } },
+        { "label": "On", "set": { "hud_fix": "1" } }
+      ],
+      "defaults": { "hud_fix": "1" }
+    },
+    {
+      "id": "level3d", "label": "3D renderer", "group": "Video",
+      "help": "Native draws the world as real 3D with a depth buffer, without the PlayStation's wobble. Tab switches in game.",
+      "choices": [
+        { "label": "Original", "set": { "level3d": "0" } },
+        { "label": "Native", "set": { "level3d": "1" } }
+      ],
+      "defaults": { "level3d": "1" }
+    },
+    {
+      "id": "hd_enabled", "label": "HD textures", "group": "Video",
+      "help": "Uses the HD texture pack in the hd_textures folder, if you added one.",
+      "choices": [
+        { "label": "Off", "set": { "hd_enabled": "0" } },
+        { "label": "On", "set": { "hd_enabled": "1" } }
+      ],
+      "defaults": { "hd_enabled": "1" }
+    },
+    {
+      "id": "filter", "label": "Texture filtering", "group": "Video",
+      "help": "Smooths the original textures. Off keeps them crisp, as on the console.",
+      "choices": [
+        { "label": "Off", "set": { "filter": "0" } },
+        { "label": "On", "set": { "filter": "1" } }
+      ],
+      "defaults": { "filter": "0" }
+    },
+    {
+      "id": "present_linear", "label": "Scaling to the window", "group": "Video",
+      "choices": [
+        { "label": "Sharp pixels", "set": { "present_linear": "0" } },
+        { "label": "Smooth", "set": { "present_linear": "1" } }
+      ],
+      "defaults": { "present_linear": "1" }
+    },
+    {
+      "id": "fullscreen", "label": "Fullscreen", "group": "Video",
+      "help": "Alt+Enter or F11 switches in game.",
+      "choices": [
+        { "label": "Off", "set": { "fullscreen": "0" } },
+        { "label": "On", "set": { "fullscreen": "1" } }
+      ],
+      "defaults": { "fullscreen": "0" }
+    },
+    {
+      "id": "window", "label": "Window size", "group": "Video",
+      "when": { "fullscreen": "0" },
+      "choices": [
+        { "label": "1280 x 720", "set": { "width": "1280", "height": "720" } },
+        { "label": "1600 x 900", "set": { "width": "1600", "height": "900" } },
+        { "label": "1920 x 1080", "set": { "width": "1920", "height": "1080" } },
+        { "label": "2560 x 1440", "set": { "width": "2560", "height": "1440" } }
+      ],
+      "defaults": { "width": "1280", "height": "720" }
+    },
+    {
+      "id": "vsync", "label": "V-Sync", "group": "Video",
+      "choices": [
+        { "label": "Off", "set": { "vsync": "0" } },
+        { "label": "On", "set": { "vsync": "1" } }
+      ],
+      "defaults": { "vsync": "1" }
+    },
+    {
+      "id": "interp", "label": "Smooth motion", "group": "Motion",
+      "help": "Draws an in-between picture for every game frame: smooth motion at the right game speed, with about 20 ms extra delay.",
+      "choices": [
+        { "label": "Off", "set": { "interp": "0" } },
+        { "label": "On", "set": { "interp": "1" } }
+      ],
+      "defaults": { "interp": "1" }
+    },
+    {
+      "id": "smooth_present", "label": "Every monitor refresh", "group": "Motion",
+      "help": "A new picture on every refresh of a 120 or 144 Hz monitor, blended to that moment.",
+      "choices": [
+        { "label": "Off", "set": { "smooth_present": "0" } },
+        { "label": "On", "set": { "smooth_present": "1" } }
+      ],
+      "defaults": { "smooth_present": "1" }
+    },
+    {
+      "id": "cd_fast", "label": "Loading", "group": "Motion",
+      "choices": [
+        { "label": "Like the original", "set": { "cd_fast": "1" } },
+        { "label": "Faster", "set": { "cd_fast": "2" } },
+        { "label": "Fastest", "set": { "cd_fast": "4" } }
+      ],
+      "defaults": { "cd_fast": "1" }
+    },
+    {
+      "id": "volume", "label": "Volume", "group": "Audio",
+      "slider": { "key": "volume", "min": 0, "max": 1, "step": 0.05, "format": "%.2f" },
+      "defaults": { "volume": "1.00" }
+    },
+    {
+      "id": "audio_interp", "label": "Sound filtering", "group": "Audio",
+      "help": "Console-like sounds the way the PlayStation did.",
+      "choices": [
+        { "label": "Nearest", "set": { "audio_interp": "0" } },
+        { "label": "Linear", "set": { "audio_interp": "1" } },
+        { "label": "Console-like", "set": { "audio_interp": "2" } },
+        { "label": "Cubic", "set": { "audio_interp": "3" } }
+      ],
+      "defaults": { "audio_interp": "2" }
+    },
+    {
+      "id": "reverb", "label": "Reverb", "group": "Audio",
+      "choices": [
+        { "label": "Off", "set": { "reverb": "0" } },
+        { "label": "On", "set": { "reverb": "1" } }
+      ],
+      "defaults": { "reverb": "1" }
+    },
+    {
+      "id": "mouse_sens", "label": "Mouse sensitivity", "group": "Controls",
+      "slider": { "key": "mouse_sens", "min": 0.1, "max": 5, "step": 0.05, "format": "%.2f" },
+      "defaults": { "mouse_sens": "1.00" }
+    },
+    {
+      "id": "mouse_invert_y", "label": "Invert mouse up and down", "group": "Controls",
+      "choices": [
+        { "label": "Off", "set": { "mouse_invert_y": "0" } },
+        { "label": "On", "set": { "mouse_invert_y": "1" } }
+      ],
+      "defaults": { "mouse_invert_y": "0" }
+    },
+    {
+      "id": "cam_autocenter", "label": "Camera auto-centre", "group": "Controls",
+      "help": "Off: the camera keeps the direction you turned it to.",
+      "choices": [
+        { "label": "Off", "set": { "cam_autocenter": "0" } },
+        { "label": "On", "set": { "cam_autocenter": "1" } }
+      ],
+      "defaults": { "cam_autocenter": "1" }
+    },
+    {
+      "id": "rumble", "label": "Rumble", "group": "Controls",
+      "choices": [
+        { "label": "Off", "set": { "rumble": "0" } },
+        { "label": "On", "set": { "rumble": "1" } }
+      ],
+      "defaults": { "rumble": "1" }
+    },
+    {
+      "id": "first_person", "label": "First-person view", "group": "Mods",
+      "help": "Play the whole game from the hero's eyes with the normal controls.",
+      "choices": [
+        { "label": "Off", "set": { "mod.First_person.enabled": "0" } },
+        { "label": "On", "set": { "mod.First_person.enabled": "1" } }
+      ],
+      "defaults": { "mod.First_person.enabled": "1" }
+    },
+    {
+      "id": "vr", "label": "VR", "group": "Mods",
+      "help": "Plays in an OpenXR headset (SteamVR, Meta and others). F8 recentres.",
+      "choices": [
+        { "label": "Off", "set": { "mod.VR.enabled": "0" } },
+        { "label": "On", "set": { "mod.VR.enabled": "1" } }
+      ],
+      "defaults": { "mod.VR.enabled": "0" }
+    },
+    {
+      "id": "cpu_bias", "label": "Console CPU speed", "group": "Advanced",
+      "help": "Original is the PlayStation's speed. Faster can smooth slowdowns but may change timing.",
+      "choices": [
+        { "label": "Original", "set": { "cpu_bias": "2.00" } },
+        { "label": "Faster", "set": { "cpu_bias": "1.50" } },
+        { "label": "Fastest", "set": { "cpu_bias": "1.00" } }
+      ],
+      "defaults": { "cpu_bias": "2.00" }
+    }
+  ]
+}
