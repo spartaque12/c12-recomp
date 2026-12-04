@@ -78,13 +78,11 @@ void settings_save(const char* path) {
     FILE* f = fopen(path, "w");
     if (!f) { ui_notify("could not write c12.ini"); return; }
     fprintf(f, "# C-12: Final Resistance - recompiled. F1 or Esc in game opens the settings menu.\n");
-#ifdef C12_USA
-    fprintf(f, "cue=%s\ncue_usa=%s\n\n# --- video ---\n", c.cue_other.c_str(), c.cue.c_str());
-#else
-    fprintf(f, "cue=%s\n", c.cue.c_str());
-    if (!c.cue_other.empty()) fprintf(f, "cue_usa=%s\n", c.cue_other.c_str());
+    for (int r = 0; r < 3; r++) {   // cue= always, this build's key always, the others' when set
+        const std::string& v = r == C12_RELEASE ? c.cue : c.cue_others[r];
+        if (r == 0 || r == C12_RELEASE || !v.empty()) fprintf(f, "%s=%s\n", k_releases[r].ini_key, v.c_str());
+    }
     fprintf(f, "\n# --- video ---\n");
-#endif
     fprintf(f, "scale=%d            # internal resolution multiplier\n", c.scale);
     fprintf(f, "widescreen=%d       # 0 = 4:3, 1 = wide field of view (its shape: aspect)\n", c.widescreen);
     {

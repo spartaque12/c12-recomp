@@ -1,14 +1,18 @@
-// PAL -> USA address translation for the runtime and mods (see region.h). The table comes from
+// PAL -> USA / RUS address translation for the runtime and mods (see region.h). The table comes from
 // tools/region_map.py: functions matched between the two executables (start, size, identical code) and
 // data addresses paired from the instructions of identical functions.
 #include "psx.h"
 #include "region.h"
-#ifdef C12_USA
+#if defined(C12_USA) || defined(C12_RUS)
 #include <algorithm>
 #include <unordered_map>
 struct RegionFn { u32 pal, usa, size, same; };
 struct RegionData { u32 pal, usa; };
+#ifdef C12_USA
 #include "region_usa.inc"
+#else
+#include "region_rus.inc"
+#endif
 
 static u32 lookup(u32 a, bool& ok) {
     ok = true;
@@ -43,7 +47,7 @@ uint32_t region_addr(uint32_t pal) {
     bool ok;
     u32 r = lookup(a, ok);
     if (offset) r &= 0x1FFFFFu;
-    if (!ok) logf("region: no exact US address for PAL %08x, using %08x\n", a, r | (offset ? 0x80000000u : 0));
+    if (!ok) logf("region: no exact " C12_REGION_NAME " address for PAL %08x, using %08x\n", a, r | (offset ? 0x80000000u : 0));
     cache[pal] = r;
     return r;
 }
