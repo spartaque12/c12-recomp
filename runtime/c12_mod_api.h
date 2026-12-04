@@ -132,8 +132,9 @@ typedef struct C12ModApi {
     /* ---- version 7: other releases ---- */
     /* hook() and call() take the European release's (PAL, SCES-03364) addresses in every build. Data a mod
      * reads or writes by address must go through addr(): it turns a PAL address into the running release's
-     * (the same in a PAL build; RAM offsets without 0x80000000 work too). region: "PAL" or "USA" (NTSC,
-     * 30 game frames a second, a 240-line screen). */
+     * (the same in a PAL build; RAM offsets without 0x80000000 work too). region: "PAL", "USA" (NTSC,
+     * 30 game frames a second, a 240-line screen) or "RUS" (the Russian SCES-03426: PAL timing and screen,
+     * but its own addresses, so addr() matters there too). */
     uint32_t (*addr)(uint32_t pal_address);
     const char* region;
 } C12ModApi;

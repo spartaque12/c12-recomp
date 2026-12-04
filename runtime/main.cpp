@@ -31,14 +31,9 @@ static double parse_aspect(const std::string& v) {
 
 static void parse_kv(const std::string& k, const std::string& v) {
     auto I = [&](int& d) { d = atoi(v.c_str()); };
-#ifdef C12_USA
-    if (k == "cue_usa") g_cfg.cue = v;
-    else if (k == "cue") g_cfg.cue_other = v;
-#else
-    if (k == "cue") g_cfg.cue = v;
-    else if (k == "cue_usa") g_cfg.cue_other = v;
-#endif
-    else if (k == "mods") g_cfg.moddir = v;
+    for (int r = 0; r < 3; r++)   // cue= / cue_usa= / cue_rus=: this build's disc, or kept for the others
+        if (k == k_releases[r].ini_key) { (r == C12_RELEASE ? g_cfg.cue : g_cfg.cue_others[r]) = v; return; }
+    if (k == "mods") g_cfg.moddir = v;
     else if (k == "memcard") g_cfg.memcard = v;
     else if (k == "hd_textures") { if (!v.empty()) g_cfg.hd_textures = v; }   // empty (saved by older builds): the default folder
     else if (k == "hd_enabled") I(g_cfg.hd_enabled);
@@ -188,7 +183,8 @@ static bool pick_disc() {
     ofn.lpstrFilter = "PlayStation disc image (*.cue)\0*.cue\0";
     ofn.lpstrFile = file;
     ofn.nMaxFile = MAX_PATH;
-    ofn.lpstrTitle = "Select your C-12: Final Resistance (Europe) disc image";
+    std::string title = std::string("Select your C-12: Final Resistance (") + k_releases[C12_RELEASE].label + ") disc image";
+    ofn.lpstrTitle = title.c_str();
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
     bool ok = GetOpenFileNameA(&ofn) != 0;
     SetCurrentDirectoryA(cwd);
@@ -212,15 +208,15 @@ static std::string quote_arg(const std::string& a) {
     return q + "\"";
 }
 
-// --disc names a disc of either release (RecompLauncher passes the player's copy this way). When it's the
-// other release's, its program (c12.exe or c12_usa.exe, beside this one) plays it with the same arguments.
-// Returns false if that program isn't there; otherwise exits with its exit code.
-static bool play_with_other_release(int argc, char** argv) {
+// --disc names a disc of any release (RecompLauncher passes the player's copy this way). When it's another
+// release's, its program (c12.exe, c12_usa.exe or c12_rus.exe, beside this one) plays it with the same
+// arguments. Returns false if that program isn't there; otherwise exits with its exit code.
+static bool play_with_other_release(int argc, char** argv, const char* program) {
     char exe[MAX_PATH];
     GetModuleFileNameA(nullptr, exe, MAX_PATH);
     std::string other = exe;
     other.erase(other.find_last_of("\\/") + 1);
-    other += C12_NTSC ? "c12.exe" : "c12_usa.exe";
+    other += program;
     if (GetFileAttributesA(other.c_str()) == INVALID_FILE_ATTRIBUTES) return false;
     std::string cmd = quote_arg(other);
     for (int i = 1; i < argc; i++) cmd += " " + quote_arg(argv[i]);
@@ -272,7 +268,10 @@ int main(int argc, char** argv) {
     if (!disc.empty()) g_cfg.cue = disc;   // this run's disc; c12.ini keeps its own
     bool picked = false;
     if (g_cfg.cue.empty() || GetFileAttributesA(g_cfg.cue.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        if (g_cfg.headless || !pick_disc()) { fail(C12_NTSC ? "No disc image selected. Set cue_usa=<path to .cue> in c12.ini." : "No disc image selected. Set cue=<path to .cue> in c12.ini."); return 1; }
+        if (g_cfg.headless || !pick_disc()) {
+            fail((std::string("No disc image selected. Set ") + k_releases[C12_RELEASE].ini_key + "=<path to .cue> in c12.ini.").c_str());
+            return 1;
+        }
         picked = true;
     }
     if (!g_cfg.shot_dir.empty()) _mkdir(g_cfg.shot_dir.c_str());
@@ -280,19 +279,19 @@ int main(int argc, char** argv) {
     { extern void profiler_start(); profiler_start(); }
     if (!cdrom_init(g_cfg.cue)) { fail(("Cannot open the disc image:\n" + g_cfg.cue + "\n(the .bin files must be next to the .cue)").c_str()); return 1; }
     std::vector<u8> exe;
+    const C12Release& me = k_releases[C12_RELEASE];
     if (!disc.empty()) {
         u32 lba, size;
-        if (!cdrom_find_file(C12_NTSC ? "SCUS_946.66" : "SCES_033.64", &lba, &size) &&
-            cdrom_find_file(C12_NTSC ? "SCES_033.64" : "SCUS_946.66", &lba, &size))
-            play_with_other_release(argc, argv);   // returns only if that program is missing
+        if (!cdrom_find_file(me.boot, &lba, &size))
+            for (int r = 0; r < 3; r++)
+                if (r != C12_RELEASE && cdrom_find_file(k_releases[r].boot, &lba, &size)) {
+                    play_with_other_release(argc, argv, k_releases[r].exe);   // returns only if that program is missing
+                    break;
+                }
     }
-#ifdef C12_USA
-    if (!cdrom_read_file("SCUS_946.66", exe) || !load_exe_mem(exe.data(), exe.size())) {
-        fail("This disc is not C-12: Final Resistance (USA, SCUS-94666). c12_usa.exe plays the US release (cue_usa= in c12.ini); c12.exe the European one.");
-#else
-    if (!cdrom_read_file("SCES_033.64", exe) || !load_exe_mem(exe.data(), exe.size())) {
-        fail("This disc is not C-12: Final Resistance (Europe, SCES-03364). c12.exe plays the European release; c12_usa.exe the US one.");
-#endif
+    if (!cdrom_read_file(me.boot, exe) || !load_exe_mem(exe.data(), exe.size())) {
+        fail((std::string("This disc is not C-12: Final Resistance (") + me.label + "), the release " + me.exe + " plays (" + me.ini_key +
+              "= in c12.ini). The others: c12.exe Europe, c12_usa.exe USA, c12_rus.exe Russia.").c_str());
         return 1;
     }
     video_update_aspect();
