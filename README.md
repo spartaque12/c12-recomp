@@ -34,7 +34,7 @@ included. Make the `.cue`/`.bin` image from your own disc with a disc-imaging to
 example ImgBurn: "Create image file from disc"). This project does not link to or help with game images from
 anywhere else.
 
-**With [RecompLauncher](https://recomplauncher.com):** install it from the launcher and pick your `.cue` on the
+**With [RecompLauncher](https://recomplauncher.com/game/c12-recomp):** install it from the launcher and pick your `.cue` on the
 setup screen; either release works, and the launcher starts the right exe for it (`--disc <path to .cue>`). Its
 settings, memory card backups and folders come from `recomplauncher.json`.
 
