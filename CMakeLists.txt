@@ -3,13 +3,18 @@ project(C12Recomp C CXX ASM_MASM)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
 
-# C12_REGION: PAL (SCES-03364, gen/) or USA (SCUS-94666, gen_usa/, c12_usa.exe). The runtime and mods keep
-# PAL addresses; a USA build translates them (runtime/region.cpp, table from tools/region_map.py).
-set(C12_REGION "PAL" CACHE STRING "PAL or USA")
+# C12_REGION: PAL (SCES-03364, gen/), USA (SCUS-94666, gen_usa/, c12_usa.exe) or RUS (SCES-03426, gen_rus/,
+# c12_rus.exe). The runtime and mods keep PAL addresses; the other builds translate them (runtime/region.cpp,
+# tables from tools/region_map.py).
+set(C12_REGION "PAL" CACHE STRING "PAL, USA or RUS")
 if(C12_REGION STREQUAL "USA")
     set(GEN_DIR ${CMAKE_SOURCE_DIR}/gen_usa)
     set(EXE_NAME c12_usa)
     add_compile_definitions(C12_USA=1)
+elseif(C12_REGION STREQUAL "RUS")
+    set(GEN_DIR ${CMAKE_SOURCE_DIR}/gen_rus)
+    set(EXE_NAME c12_rus)
+    add_compile_definitions(C12_RUS=1)
 else()
     set(GEN_DIR ${CMAKE_SOURCE_DIR}/gen)
     set(EXE_NAME c12)

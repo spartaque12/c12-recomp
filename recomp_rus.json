@@ -1,0 +1,20 @@
+{
+  "out": "gen_rus",
+  "images": [
+    {
+      "name": "main",
+      "file": "disc_rus/SCES_034.26",
+      "skip": 2048,
+      "base": "80010000",
+      "entries": [
+        "800a7c34"
+      ],
+      "seeds": "seeds_main_rus.txt",
+      "per_file": 200
+    }
+  ],
+  "overlays": {
+    "glob": "disc_rus/RELOCS/*.LVB",
+    "per_file": 200
+  }
+}
