@@ -1,2 +1,2 @@
-// The program's icon (Explorer, taskbar, title bar): 16-256 px, 16-32 px show the "c-12" lettering (true proportions).
+// The program's icon (Explorer, taskbar, title bar): "c-12" over a burning city, 16-256 px.
 1 ICON "c12.ico"
