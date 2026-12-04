@@ -495,6 +495,7 @@ bool plat_init() {
     wc.lpfnWndProc = wndproc;
     wc.hInstance = GetModuleHandle(nullptr);
     wc.lpszClassName = "C12Recomp";
+    wc.hIcon = LoadIconA(wc.hInstance, MAKEINTRESOURCEA(1));   // runtime/c12.rc
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     RegisterClassA(&wc);
