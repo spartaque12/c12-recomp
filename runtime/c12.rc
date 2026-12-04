@@ -1,0 +1,2 @@
+// The program's icon (Explorer, taskbar, title bar): 16-256 px, small sizes cropped to the logo's "12".
+1 ICON "c12.ico"
