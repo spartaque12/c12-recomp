@@ -28,6 +28,7 @@ and run the exe for your disc:
 
 * `c12_usa.exe`: the US release (SCUS-94666); 60 Hz, 30 game frames a second.
 * `c12.exe`: the European release (SCES-03364); 50 Hz, 25 game frames a second.
+* `c12_rus.exe`: the Russian release (SCES-03426); 50 Hz, 25 game frames a second, Russian text and speech.
 
 The first time, point it at your `.cue` file. The release exes contain the game's recompiled code; no game data is
 included. Make the `.cue`/`.bin` image from your own disc with a disc-imaging tool that writes raw BIN/CUE (for
@@ -35,7 +36,7 @@ example ImgBurn: "Create image file from disc"). This project does not link to o
 anywhere else.
 
 **With [RecompLauncher](https://recomplauncher.com/game/c12-recomp):** install it from the launcher and pick your `.cue` on the
-setup screen; either release works, and the launcher starts the right exe for it (`--disc <path to .cue>`). Its
+setup screen; any of the three releases works, and the launcher starts the right exe for it (`--disc <path to .cue>`). Its
 settings, memory card backups and folders come from `recomplauncher.json`.
 
 ## Build from source
@@ -57,13 +58,22 @@ address; `tools\region_map.py` matches the two executables (1666 of 1706 functio
     python tools\extract_disc.py "<USA Track 1>.bin" disc_usa
     powershell -File build.ps1 -Region USA
 
+**Russian release (SCES-03426):** `c12_rus.exe` plays the Russian-language European disc: the European program
+rebuilt with Russian text, so its code sits at shifted addresses too (1705 of 1706 functions matched). Timing is
+the European one (50 Hz, 25 game frames a second). Extract it into `disc_rus\`, set `cue_rus=` in `c12.ini` and
+build with `build.ps1 -Region RUS` (`gen_rus\`, `build_rus\`). The HD texture pack works as on the European disc
+(the same matches through the first level); any texture redrawn with Russian text keeps its original look.
+
+    python tools\extract_disc.py "<Russia Track 1>.bin" disc_rus
+    powershell -File build.ps1 -Region RUS
+
 Recommended: the [HD texture pack](https://drive.usercontent.google.com/download?id=1V-yUDHBOOER6eeMb6mEISXu1vibefYNk&export=download).
 Unpack it so the `.png` files sit directly in the `hd_textures` folder, not in a subfolder (any DuckStation-style `texupload-*` pack works).
 
 ## Run / build
 
     build\c12.exe                 # play (settings in c12.ini; any key can be overridden: --scale 6)
-    build\c12.exe --disc X.cue    # play this disc, either release (the other region's exe takes over)
+    build\c12.exe --disc X.cue    # play this disc, any release (that release's exe beside it takes over)
     .\build.ps1                   # regenerate gen\*.c from the disc EXE and rebuild
     .\build.ps1 -NoRecomp         # rebuild the runtime only
 

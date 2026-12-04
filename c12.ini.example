@@ -1,5 +1,7 @@
 # C-12: Final Resistance - recompiled. F1 or Esc in game opens the settings menu.
 cue=C:\path\to\C-12 - Final Resistance (Europe).cue
+# cue_usa=C:\path\to\C-12 - Final Resistance (USA).cue        (c12_usa.exe)
+# cue_rus=C:\path\to\C-12 - Final Resistance (Russia).cue     (c12_rus.exe)
 
 # --- video ---
 scale=4            # internal resolution multiplier

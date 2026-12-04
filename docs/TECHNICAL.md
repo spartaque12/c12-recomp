@@ -16,7 +16,7 @@ executable (SCES-03364) unless noted.
 - [6. Widescreen](#6-widescreen)
 - [7. Smooth motion at any refresh rate](#7-smooth-motion-at-any-refresh-rate)
 - [8. HD textures](#8-hd-textures)
-- [9. Two releases, one set of addresses](#9-two-releases-one-set-of-addresses)
+- [9. Three releases, one set of addresses](#9-three-releases-one-set-of-addresses)
 - [10. Mods](#10-mods)
 - [11. VR](#11-vr)
 - [12. Debugging tools](#12-debugging-tools)
@@ -154,7 +154,7 @@ matter for speed:
   a level uses another image, and drawing them in the game's order cost one draw call per triangle (a VR
   headset at 120 Hz dropped to 62 frames a second; grouped, 120).
 
-## 9. Two releases, one set of addresses
+## 9. Three releases, one set of addresses
 
 The US release (SCUS-94666) is the same program as the European one with small edits, so its code and data
 sit at shifted addresses. `tools/region_map.py` pairs them:
@@ -171,6 +171,13 @@ USA`, `c12_usa.exe`).
 The comparison also shows what the US conversion changed: timers rescaled by 1.2 (25 to 30, 75 to 90 in the
 weapon code), and screen constants for the 240-line NTSC picture (256 to 240, 128 to 120). Animations that
 step once per frame were left alone, so effects run 20% faster on the US disc, as on a US console.
+
+The Russian release (SCES-03426) went through the same tools: the European program rebuilt with Russian text,
+1705 of 1706 functions matched (`runtime/region_rus.inc`, `build.ps1 -Region RUS`, `c12_rus.exe`). Only a few
+functions were edited: the text-table loader (it lost the hard-coded web address strings), the character
+conversion for memory-card titles, and two near them; the code after them is shifted by 48 to 108 bytes. It keeps
+the European timing. `region.h` holds one table of the three releases (boot file, program, `c12.ini` key), which
+drives the `--disc` hand-over between the three exes and their messages.
 
 ## 10. Mods
 
