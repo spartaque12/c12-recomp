@@ -126,7 +126,7 @@ C = L2, Enter = Start, G = Select. XInput pads work at the same time (analog sti
   with the native scene blended to that moment.
 
 **Controls and comfort**
-* Keyboard + mouse with rebindable keys, XInput pads with analog sticks and rumble (can be switched off) at the same time.
+* Keyboard + mouse with rebindable keys, XInput pads with analog sticks and rumble (can be switched off) at the same time; the controller's camera stick can be inverted on either axis (`pad_invert_x`, `pad_invert_y`).
 * Raw mouse camera in third-person view, a camera auto-centre toggle, and mouse aim in the scope view and on gun turrets
   (own speed setting).
 * Settings menu (F1 / Esc) with every option live and saved to `c12.ini`. Also fast-forward, fullscreen, and fast

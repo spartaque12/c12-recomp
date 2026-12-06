@@ -203,6 +203,24 @@
       "defaults": { "mouse_invert_y": "0" }
     },
     {
+      "id": "pad_invert_x", "label": "Invert controller camera left and right", "group": "Controls",
+      "help": "The right stick turns the camera the way the original game does; On flips it.",
+      "choices": [
+        { "label": "Off", "set": { "pad_invert_x": "0" } },
+        { "label": "On", "set": { "pad_invert_x": "1" } }
+      ],
+      "defaults": { "pad_invert_x": "0" }
+    },
+    {
+      "id": "pad_invert_y", "label": "Invert controller camera up and down", "group": "Controls",
+      "help": "The right stick tilts the camera the way the original game does; On flips it.",
+      "choices": [
+        { "label": "Off", "set": { "pad_invert_y": "0" } },
+        { "label": "On", "set": { "pad_invert_y": "1" } }
+      ],
+      "defaults": { "pad_invert_y": "0" }
+    },
+    {
       "id": "cam_autocenter", "label": "Camera auto-centre", "group": "Controls",
       "help": "Off: the camera keeps the direction you turned it to.",
       "choices": [

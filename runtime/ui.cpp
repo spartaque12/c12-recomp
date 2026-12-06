@@ -109,7 +109,7 @@ void settings_save(const char* path) {
     fprintf(f, "\n# --- audio ---\n");
     fprintf(f, "volume=%.2f\naudio_interp=%d     # 0 nearest, 1 linear, 2 console-like, 3 cubic\nreverb=%d\naudio_latency_ms=%d\n\n# --- input ---\n",
             c.volume, c.audio_interp, c.reverb, c.audio_latency_ms);
-    fprintf(f, "mouse=%d\nmouse_sens=%.2f\nmouse_invert_x=%d\nmouse_invert_y=%d\nmouse_aim_invert=%d\nmouse_direct_aim=%d\nmouse_direct_cam=%d\ncam_autocenter=%d\npause_in_menu=%d\nrumble=%d\n", c.mouse, c.mouse_sens, c.mouse_invert_x, c.mouse_invert_y, c.mouse_aim_invert, c.mouse_direct_aim, c.mouse_direct_cam, c.cam_autocenter, c.pause_in_menu, c.rumble);
+    fprintf(f, "mouse=%d\nmouse_sens=%.2f\nmouse_invert_x=%d\nmouse_invert_y=%d\nmouse_aim_invert=%d\nmouse_direct_aim=%d\nmouse_direct_cam=%d\ncam_autocenter=%d\npause_in_menu=%d\nrumble=%d\npad_invert_x=%d\npad_invert_y=%d\n", c.mouse, c.mouse_sens, c.mouse_invert_x, c.mouse_invert_y, c.mouse_aim_invert, c.mouse_direct_aim, c.mouse_direct_cam, c.cam_autocenter, c.pause_in_menu, c.rumble, c.pad_invert_x, c.pad_invert_y);
     fprintf(f, "# key bindings: Windows virtual-key codes, two per button (0 = none)\n");
     for (int i = 0; i < 16; i++) fprintf(f, "bind_%s=%d,%d\n", g_btn_key[i], c.binds[i][0], c.binds[i][1]);
     fprintf(f, "\n# --- misc ---\nmods=%s\nlog=%d\n", c.moddir.c_str(), g_log_level);
@@ -266,6 +266,10 @@ static void draw_menu() {
             b = g_cfg.mouse_direct_aim; if (ImGui::Checkbox("True mouse aim in first-person view (1:1, no stick emulation)", &b)) g_cfg.mouse_direct_aim = b;
             b = g_cfg.mouse_aim_invert; if (ImGui::Checkbox("Invert vertical aim in first-person view", &b)) g_cfg.mouse_aim_invert = b;
             b = g_cfg.rumble; if (ImGui::Checkbox("Controller rumble", &b)) g_cfg.rumble = b;
+            b = g_cfg.pad_invert_x; if (ImGui::Checkbox("Invert controller camera X", &b)) g_cfg.pad_invert_x = b;
+            ImGui::SameLine();
+            b = g_cfg.pad_invert_y; if (ImGui::Checkbox("Invert controller camera Y", &b)) g_cfg.pad_invert_y = b;
+            ImGui::SameLine(); ImGui::TextDisabled("(right stick; off = as the game)");
             ImGui::TextDisabled("Mouse wheel = cycle weapons. Controllers (XInput) always work.");
             ImGui::Separator();
             ImGui::TextDisabled("Click to rebind, right-click to clear.");
