@@ -44,6 +44,8 @@ static void parse_kv(const std::string& k, const std::string& v) {
     else if (k == "mouse_sens") g_cfg.mouse_sens = (float)atof(v.c_str());
     else if (k == "mouse_invert_y") I(g_cfg.mouse_invert_y);
     else if (k == "mouse_invert_x") I(g_cfg.mouse_invert_x);
+    else if (k == "pad_invert_x") I(g_cfg.pad_invert_x);
+    else if (k == "pad_invert_y") I(g_cfg.pad_invert_y);
     else if (k == "rumble") I(g_cfg.rumble);
     else if (k == "mouse_aim_invert") I(g_cfg.mouse_aim_invert);
     else if (k == "mouse_direct_aim") I(g_cfg.mouse_direct_aim);

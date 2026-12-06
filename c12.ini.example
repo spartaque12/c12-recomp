@@ -34,6 +34,8 @@ mouse=1
 mouse_sens=1.00
 mouse_invert_x=0
 mouse_invert_y=0
+pad_invert_x=0       # controller camera stick (right stick): flip left/right; 0 = as the game
+pad_invert_y=0       # controller camera stick: flip up/down
 mouse_aim_invert=0
 mouse_direct_aim=1
 mouse_direct_cam=1

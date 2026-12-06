@@ -166,8 +166,9 @@ void plat_input_poll() {
                 if (inv) t = 255 - t;
                 return (u8)t;
             };
-            ax[0] = conv(xs.Gamepad.sThumbRX, false);
-            ax[1] = conv(xs.Gamepad.sThumbRY, true);
+            // the camera stick: the game's camera is "pull" style on both axes; pad_invert_x/y flip it
+            ax[0] = conv(xs.Gamepad.sThumbRX, g_cfg.pad_invert_x != 0);
+            ax[1] = conv(xs.Gamepad.sThumbRY, g_cfg.pad_invert_y == 0);
             ax[2] = conv(xs.Gamepad.sThumbLX, false);
             ax[3] = conv(xs.Gamepad.sThumbLY, true);
             static u8 last_m[2];
