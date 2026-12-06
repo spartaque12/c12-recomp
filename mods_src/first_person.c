@@ -544,9 +544,12 @@ static void scope_open_hook(uint32_t* r, C12OrigFn orig) {
 }
 
 /* 8005f380(desc, ...) queues a sound effect. Opening the scope view requests two: 800d24cc and
- * 800d24e8 (the switch-on blip and the hum that loops while the view is open). */
+ * 800d24e8 (the switch-on blip and the hum that loops while the view is open). A skipped one must return
+ * -1, the game's "no sound": the view keeps the handle and stops it on closing, and 0 is a real handle
+ * (sound node 0), so stopping it freed that node twice and broke the sound pool (black screen after a
+ * later reload). */
 static void sfx_hook(uint32_t* r, C12OrigFn orig) {
-    if (enabled && clean_scope && (r[4] == A(0x800d24ccu) || r[4] == A(0x800d24e8u))) { r[2] = 0; return; }
+    if (enabled && clean_scope && (r[4] == A(0x800d24ccu) || r[4] == A(0x800d24e8u))) { r[2] = 0xffffffffu; return; }
     orig(r);
 }
 
