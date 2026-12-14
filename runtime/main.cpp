@@ -45,6 +45,7 @@ static void parse_kv(const std::string& k, const std::string& v) {
     else if (k == "mouse_invert_y") I(g_cfg.mouse_invert_y);
     else if (k == "mouse_invert_x") I(g_cfg.mouse_invert_x);
     else if (k == "pad_invert_x") I(g_cfg.pad_invert_x);
+    else if (k == "virtual_pad") { extern int g_virtual_pad; I(g_virtual_pad); }   // tests: the input script drives a virtual SDL controller
     else if (k == "pad_invert_y") I(g_cfg.pad_invert_y);
     else if (k == "rumble") I(g_cfg.rumble);
     else if (k == "mouse_aim_invert") I(g_cfg.mouse_aim_invert);

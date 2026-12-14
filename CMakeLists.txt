@@ -31,11 +31,15 @@ target_compile_options(c12gen PRIVATE /O2 /Ob1 /GS- /w /Gy)
 add_executable(c12 ${RT_SRC} ${CMAKE_SOURCE_DIR}/runtime/ctxswitch.asm ${CMAKE_SOURCE_DIR}/runtime/c12.rc ${IMGUI_SRC} $<TARGET_OBJECTS:c12gen>)
 target_include_directories(c12 PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/third_party/imgui)
 target_compile_options(c12 PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/O2 /GS- /W3 /wd4244 /wd4267 /wd4996 /wd4018 /wd4554 /D_CRT_SECURE_NO_WARNINGS>)
-target_link_libraries(c12 PRIVATE xinput winmm d3d11 dxgi d3dcompiler ole32 user32 gdi32 comdlg32)
+# controllers: SDL3 (third_party/SDL3, zlib licence); SDL3.dll goes beside the exe
+target_include_directories(c12 PRIVATE ${CMAKE_SOURCE_DIR}/third_party/SDL3/include)
+target_link_libraries(c12 PRIVATE ${CMAKE_SOURCE_DIR}/third_party/SDL3/lib/SDL3.lib winmm d3d11 dxgi d3dcompiler ole32 user32 gdi32 comdlg32)
 # GUI program (no console window on double-click); still a normal main()
 # save states copy native stacks holding return addresses: c12.exe must always load at the same
 # address (no ASLR) and the stacks are switched by hand (no CET shadow stack)
 set_target_properties(c12 PROPERTIES OUTPUT_NAME ${EXE_NAME})
 target_link_options(c12 PRIVATE /STACK:67108864 /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup /DYNAMICBASE:NO /CETCOMPAT:NO /PDBALTPATH:${EXE_NAME}.pdb)
 # a copy next to c12.ini so it can simply be double-clicked from the project folder
-add_custom_command(TARGET c12 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:c12> ${CMAKE_SOURCE_DIR}/${EXE_NAME}.exe)
+add_custom_command(TARGET c12 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:c12> ${CMAKE_SOURCE_DIR}/${EXE_NAME}.exe
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/third_party/SDL3/lib/SDL3.dll $<TARGET_FILE_DIR:c12>
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/third_party/SDL3/lib/SDL3.dll ${CMAKE_SOURCE_DIR})

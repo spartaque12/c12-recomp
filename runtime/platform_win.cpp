@@ -1,9 +1,9 @@
-// Win32 platform: window, pacing, XAudio2 output, keyboard + mouse + XInput.
+// Win32 platform: window, pacing, XAudio2 output, keyboard + mouse + controllers (SDL).
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
 #include <xaudio2.h>
-#include <xinput.h>
+#include <SDL3/SDL.h>
 #include <mmsystem.h>
 #include "gpu.h"
 #include "region.h"
@@ -118,17 +118,118 @@ int plat_scan_key() {
 
 static bool game_has_focus() { return g_hwnd && GetForegroundWindow() == g_hwnd && !ui_menu_open(); }
 
+// ---- controllers (SDL: Xbox, DualSense, DualShock 4, Switch Pro and others; the first one connected) ----
+static bool g_pads_ok;
+static SDL_Gamepad* g_pad;
+static SDL_JoystickID g_vpad_id;   // --virtual_pad 1: a software controller that the input script drives (tests)
+int g_virtual_pad;
+// the PS1 pad's 16 buttons (bit order of the pad word); L2/R2 are the analog triggers
+static const int k_pad_map[16] = {SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK,
+    SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+    SDL_GAMEPAD_BUTTON_DPAD_LEFT, -1, -1, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
+    SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_WEST};
+static const int k_trigger_on = 7700;   // the same threshold as before: 60 of 255
+
+static void pads_init() {
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    g_pads_ok = SDL_Init(SDL_INIT_GAMEPAD);
+    if (!g_pads_ok) { logf("controllers: SDL unavailable (%s)\n", SDL_GetError()); return; }
+    SDL_SetJoystickEventsEnabled(false);   // no event queue: pad_read updates the controller itself
+    SDL_SetGamepadEventsEnabled(false);
+    if (g_virtual_pad) {
+        SDL_VirtualJoystickDesc d;
+        SDL_INIT_INTERFACE(&d);
+        d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+        d.naxes = SDL_GAMEPAD_AXIS_COUNT;
+        d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+        d.button_mask = (1u << SDL_GAMEPAD_BUTTON_COUNT) - 1;   // joystick button i = gamepad button i
+        d.axis_mask = (1u << SDL_GAMEPAD_AXIS_COUNT) - 1;
+        d.name = "C-12 virtual test pad";
+        g_vpad_id = SDL_AttachVirtualJoystick(&d);
+        logf("controllers: virtual test pad %s\n", g_vpad_id ? "attached" : SDL_GetError());
+    }
+}
+
+// --virtual_pad: the input script's buttons and right-stick directions become the virtual controller's
+static void pad_feed_virtual(u32 sdown) {
+    static SDL_Joystick* vj = g_vpad_id ? SDL_OpenJoystick(g_vpad_id) : nullptr;
+    if (!vj) return;
+    for (int b = 0; b < 16; b++)
+        if (k_pad_map[b] >= 0) SDL_SetJoystickVirtualButton(vj, k_pad_map[b], (sdown >> b) & 1);
+    // a trigger's raw range -32768..32767 becomes 0..32767 for the gamepad: released is -32768, not 0
+    SDL_SetJoystickVirtualAxis(vj, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, (sdown & (1u << 8)) ? 32767 : -32768);
+    SDL_SetJoystickVirtualAxis(vj, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, (sdown & (1u << 9)) ? 32767 : -32768);
+    SDL_SetJoystickVirtualAxis(vj, SDL_GAMEPAD_AXIS_RIGHTX, (sdown & (1u << 16)) ? -32768 : (sdown & (1u << 17)) ? 32767 : 0);
+    SDL_SetJoystickVirtualAxis(vj, SDL_GAMEPAD_AXIS_RIGHTY, (sdown & (1u << 18)) ? -32768 : (sdown & (1u << 19)) ? 32767 : 0);
+}
+
+static void pad_read(u16& down, u8 ax[4]) {
+    SDL_UpdateGamepads();   // reads the open controller; a full SDL_PollEvent here cost ~50 ms a frame
+    if (g_pad && !SDL_GamepadConnected(g_pad)) { logf("controller: disconnected\n"); SDL_CloseGamepad(g_pad); g_pad = nullptr; }
+    static u64 next_look;   // looking for a newly plugged-in controller is slow: at most once a second
+    if (!g_pad && GetTickCount64() >= next_look) {
+        next_look = GetTickCount64() + 1000;
+        int n = 0;
+        SDL_JoystickID* ids = g_virtual_pad ? nullptr : SDL_GetGamepads(&n);
+        SDL_JoystickID id = g_virtual_pad ? g_vpad_id : n > 0 ? ids[0] : 0;
+        SDL_free(ids);
+        if (id && (g_pad = SDL_OpenGamepad(id))) logf("controller: %s\n", SDL_GetGamepadName(g_pad));
+    }
+    if (!g_pad) return;
+    for (int b = 0; b < 16; b++)
+        if (k_pad_map[b] >= 0 && SDL_GetGamepadButton(g_pad, (SDL_GamepadButton)k_pad_map[b])) down |= 1u << b;
+    if (SDL_GetGamepadAxis(g_pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > k_trigger_on) down |= 1u << 8;
+    if (SDL_GetGamepadAxis(g_pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > k_trigger_on) down |= 1u << 9;
+    // inverting negates the raw value, so a centred stick stays at 128 (255 - t would make it 127)
+    auto conv = [](Sint16 v, bool inv) -> u8 { int s = inv ? (v == -32768 ? 32767 : -v) : v; return (u8)((s + 32768) >> 8); };
+    // SDL's sticks are down-positive like the PS1's; the camera is "pull" style, pad_invert_x/y flip it
+    ax[0] = conv(SDL_GetGamepadAxis(g_pad, SDL_GAMEPAD_AXIS_RIGHTX), g_cfg.pad_invert_x != 0);
+    ax[1] = conv(SDL_GetGamepadAxis(g_pad, SDL_GAMEPAD_AXIS_RIGHTY), g_cfg.pad_invert_y != 0);
+    ax[2] = conv(SDL_GetGamepadAxis(g_pad, SDL_GAMEPAD_AXIS_LEFTX), false);
+    ax[3] = conv(SDL_GetGamepadAxis(g_pad, SDL_GAMEPAD_AXIS_LEFTY), false);
+    // rumble: the PS1's small motor is on/off (the high-frequency one), the big one 0-255 (low frequency)
+    static bool shaking;
+    u8 m0 = g_cfg.rumble ? g_pad_motor[0][0] : 0, m1 = g_cfg.rumble ? g_pad_motor[0][1] : 0;
+    if (m0 || m1) { SDL_RumbleGamepad(g_pad, (Uint16)(m1 * 257), m0 ? 0xFFFF : 0, 100); shaking = true; }   // renewed each frame
+    else if (shaking) { SDL_RumbleGamepad(g_pad, 0, 0, 0); shaking = false; }   // switching rumble off mid-shake stops it too
+}
+
+// --virtual_pad: set inputs on the virtual controller, read them back through pad_read, check what the PS1 pad gets
+static void pads_selftest() {
+    struct Case { const char* name; u32 in; u16 want_down; int axis, want_ax; };
+    const int ix = g_cfg.pad_invert_x ? 255 : 0, iy = g_cfg.pad_invert_y ? 255 : 0;
+    const Case cases[] = {
+        {"nothing", 0, 0, -1, 0}, {"cross", 1u << 14, 1u << 14, -1, 0}, {"start", 1u << 3, 1u << 3, -1, 0},
+        {"R2 trigger", 1u << 9, 1u << 9, -1, 0}, {"L2 trigger", 1u << 8, 1u << 8, -1, 0},
+        {"right stick left", 1u << 16, 0, 0, ix}, {"right stick right", 1u << 17, 0, 0, 255 - ix},
+        {"right stick up", 1u << 18, 0, 1, iy}, {"right stick down", 1u << 19, 0, 1, 255 - iy}};
+    int bad = 0;
+    for (const Case& t : cases) {
+        pad_feed_virtual(t.in);
+        u16 down = 0;
+        u8 ax[4] = {128, 128, 128, 128};
+        pad_read(down, ax);
+        bool ok = down == t.want_down && (t.axis < 0 ? ax[0] == 128 && ax[1] == 128 : ax[t.axis] == t.want_ax);
+        if (!ok) bad++;
+        logf("pad self-test %-18s %s (buttons %04x, right stick %d,%d)\n", t.name, ok ? "ok" : "FAILED", down, ax[0], ax[1]);
+    }
+    pad_feed_virtual(0);
+    logf("pad self-test: %s\n", bad ? "FAILED" : "all ok");
+}
+
 void plat_input_poll() {
     u32 sdown = 0;
     int smx = 0, smy = 0;
     for (auto& s : g_script)
         if (g_frame >= s.from && g_frame <= s.to) { sdown |= s.mask; smx += s.mx; smy += s.my; }
-    u16 down = (u16)sdown;
+    u16 down = g_virtual_pad ? 0 : (u16)sdown;   // --virtual_pad: the script drives the virtual controller instead
     u8 ax[4] = {128, 128, 128, 128};   // RX, RY, LX, LY
-    if (sdown & (1u << 16)) ax[0] = 0;
-    if (sdown & (1u << 17)) ax[0] = 255;
-    if (sdown & (1u << 18)) ax[1] = 0;
-    if (sdown & (1u << 19)) ax[1] = 255;
+    if (!g_virtual_pad) {
+        if (sdown & (1u << 16)) ax[0] = 0;
+        if (sdown & (1u << 17)) ax[0] = 255;
+        if (sdown & (1u << 18)) ax[1] = 0;
+        if (sdown & (1u << 19)) ax[1] = 255;
+    }
     bool focus = !g_cfg.headless && game_has_focus();
     if (focus) {
         for (int b = 0; b < 16; b++)
@@ -141,45 +242,9 @@ void plat_input_poll() {
             }
         if (g_wheel_pulse > 0) { g_wheel_pulse--; down |= 1u << 10; }   // wheel = cycle weapons (L1)
     }
-    if (!g_cfg.headless) {
-        XINPUT_STATE xs;
-        if (!ui_menu_open() && XInputGetState(0, &xs) == ERROR_SUCCESS) {
-            WORD b = xs.Gamepad.wButtons;
-            if (b & XINPUT_GAMEPAD_BACK) down |= 1 << 0;
-            if (b & XINPUT_GAMEPAD_LEFT_THUMB) down |= 1 << 1;
-            if (b & XINPUT_GAMEPAD_RIGHT_THUMB) down |= 1 << 2;
-            if (b & XINPUT_GAMEPAD_START) down |= 1 << 3;
-            if (b & XINPUT_GAMEPAD_DPAD_UP) down |= 1 << 4;
-            if (b & XINPUT_GAMEPAD_DPAD_RIGHT) down |= 1 << 5;
-            if (b & XINPUT_GAMEPAD_DPAD_DOWN) down |= 1 << 6;
-            if (b & XINPUT_GAMEPAD_DPAD_LEFT) down |= 1 << 7;
-            if (xs.Gamepad.bLeftTrigger > 60) down |= 1 << 8;
-            if (xs.Gamepad.bRightTrigger > 60) down |= 1 << 9;
-            if (b & XINPUT_GAMEPAD_LEFT_SHOULDER) down |= 1 << 10;
-            if (b & XINPUT_GAMEPAD_RIGHT_SHOULDER) down |= 1 << 11;
-            if (b & XINPUT_GAMEPAD_Y) down |= 1 << 12;
-            if (b & XINPUT_GAMEPAD_B) down |= 1 << 13;
-            if (b & XINPUT_GAMEPAD_A) down |= 1 << 14;
-            if (b & XINPUT_GAMEPAD_X) down |= 1 << 15;
-            auto conv = [](SHORT v, bool inv) -> u8 {
-                int t = (v + 32768) >> 8;
-                if (inv) t = 255 - t;
-                return (u8)t;
-            };
-            // the camera stick: the game's camera is "pull" style on both axes; pad_invert_x/y flip it
-            ax[0] = conv(xs.Gamepad.sThumbRX, g_cfg.pad_invert_x != 0);
-            ax[1] = conv(xs.Gamepad.sThumbRY, g_cfg.pad_invert_y == 0);
-            ax[2] = conv(xs.Gamepad.sThumbLX, false);
-            ax[3] = conv(xs.Gamepad.sThumbLY, true);
-            static u8 last_m[2];
-            u8 m0 = g_cfg.rumble ? g_pad_motor[0][0] : 0, m1 = g_cfg.rumble ? g_pad_motor[0][1] : 0;
-            if (last_m[0] != m0 || last_m[1] != m1) {   // switching rumble off mid-shake stops the motors too
-                last_m[0] = m0;
-                last_m[1] = m1;
-                XINPUT_VIBRATION vib = {(WORD)(last_m[1] * 257), (WORD)(last_m[0] ? 0xFFFF : 0)};
-                XInputSetState(0, &vib);
-            }
-        }
+    if (g_pads_ok && (!g_cfg.headless || g_virtual_pad) && !ui_menu_open()) {
+        if (g_virtual_pad) pad_feed_virtual(sdown);
+        pad_read(down, ax);
     }
     // mouse look: mouse speed becomes right-stick deflection (the game's camera is rate controlled).
     // While the first-person view button (R2) is held the same motion also drives the left stick.
@@ -490,6 +555,8 @@ bool plat_init() {
     QueryPerformanceFrequency(&g_qpf);
     QueryPerformanceCounter(&g_qpc0);
     if (!g_cfg.input_script.empty()) plat_load_script(g_cfg.input_script.c_str());
+    if (!g_cfg.headless || g_virtual_pad) pads_init();
+    if (g_pads_ok && g_virtual_pad) pads_selftest();
     if (g_cfg.headless) return true;
     timeBeginPeriod(1);
     WNDCLASSA wc = {};

@@ -83,7 +83,7 @@ rebindable keys, save to `c12.ini`), **`** (hold) = fast-forward, **Alt+Enter** 
 Default keyboard + mouse (rebind in the menu, Controls tab): WASD or arrows = move, mouse = camera (right stick),
 left click or Space = attack / accept (Cross), right click = first-person view (R2), Left Shift or middle click =
 lock on / strafe (R1), Q or mouse wheel = cycle weapons (L1), E = Square, F = Circle, R or Backspace = Triangle (back),
-C = L2, Enter = Start, G = Select. XInput pads work at the same time (analog sticks + rumble). Saves go to
+C = L2, Enter = Start, G = Select. Controllers work at the same time (analog sticks + rumble): Xbox, DualSense, DualShock 4, Switch Pro and most others, through SDL. Saves go to
 `saves\card1.mcd`, a standard raw memory-card image (readable by emulators).
 
 ## Features
@@ -126,7 +126,7 @@ C = L2, Enter = Start, G = Select. XInput pads work at the same time (analog sti
   with the native scene blended to that moment.
 
 **Controls and comfort**
-* Keyboard + mouse with rebindable keys, XInput pads with analog sticks and rumble (can be switched off) at the same time; the controller's camera stick can be inverted on either axis (`pad_invert_x`, `pad_invert_y`).
+* Keyboard + mouse with rebindable keys, controllers (Xbox, DualSense, DualShock 4, Switch Pro and most others, through SDL 3) with analog sticks and rumble (can be switched off) at the same time; the controller's camera stick can be inverted on either axis (`pad_invert_x`, `pad_invert_y`).
 * Raw mouse camera in third-person view, a camera auto-centre toggle, and mouse aim in the scope view and on gun turrets
   (own speed setting).
 * Settings menu (F1 / Esc) with every option live and saved to `c12.ini`. Also fast-forward, fullscreen, and fast
@@ -235,4 +235,4 @@ runtime (SteamVR, Oculus/Meta, WMR, Virtual Desktop...). Switch it on in the set
 
 The project's own code (recompiler, runtime, tools, mods) is under the [MIT License](LICENSE). C-12: Final Resistance
 and its code and data belong to their owners and are not part of this repository. Dear ImGui (MIT), xxHash
-(BSD-2-Clause) and the OpenXR loader (Apache-2.0 OR MIT) keep their own licences.
+(BSD-2-Clause), SDL 3 (zlib) and the OpenXR loader (Apache-2.0 OR MIT) keep their own licences.

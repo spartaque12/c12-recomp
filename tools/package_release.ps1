@@ -15,6 +15,7 @@ foreach ($f in $exes.Keys) {
 }
 if (-not ($exes.Keys | Where-Object { Test-Path "$stage\$_" })) { throw "no exe to pack" }
 foreach ($f in "recomplauncher.json", "c12.ini.example", "README.md", "LICENSE") { Copy-Item "$root\$f" $stage }
+Copy-Item "$root\third_party\SDL3\lib\SDL3.dll" $stage   # controllers; the exes don't start without it
 # the shipped mods only: not example_mod.dll or the VR test runtime that also sit in mods\
 foreach ($f in "first_person.dll", "vr.dll", "openxr_loader.dll") {
     if (Test-Path "$root\mods\$f") { Copy-Item "$root\mods\$f" "$stage\mods" } else { Write-Warning "mods\$f missing" }
