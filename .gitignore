@@ -29,4 +29,5 @@ disc_rus/
 gen_rus/
 build_rus/
 c12_rus.exe
+/SDL3.dll
 __pycache__/
