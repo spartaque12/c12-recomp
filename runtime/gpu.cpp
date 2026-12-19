@@ -1148,7 +1148,8 @@ void gpu_vblank() {
     for (int i = 0; i < 4; i++) if (g_test_classic[i] == g_frame) settings_toggle_classic();
     if (g_test_menu == g_frame) ui_toggle_menu();
     plat_pump();
-    while (ui_menu_open() && g_cfg.pause_in_menu && !g_quit) {   // frozen frame, live menu
+    // frozen frame, live menu - not in a headset: there the menu is adjusted while playing (it is shown in the headset)
+    while (ui_menu_open() && g_cfg.pause_in_menu && !g_vr_active && !g_quit) {
         g_be->present(d);
         plat_pump();
     }

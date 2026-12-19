@@ -12,6 +12,10 @@ void mods_ui();
 void mods_save(FILE* f);
 #include "../third_party/imgui/imgui_impl_win32.h"
 #include "../third_party/imgui/imgui_impl_dx11.h"
+// gpu.h (the menu's picture for a headset)
+bool hw_menu_begin(int w, int h);
+void hw_menu_end(bool drawn, float x, float y, float w, float h);
+void hw_menu_hide();
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 extern float g_ws_scale;
@@ -162,10 +166,15 @@ static void bind_row(int b) {
     ImGui::PopID();
 }
 
+static float g_menu_rect[4];   // where the menu window is (pixels): its part of the picture for a headset
 static void draw_menu() {
     ImGuiIO& io = ImGui::GetIO();
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    // never larger than the window (it scrolls instead): a part outside it is cut off, and in a headset only
+    // the part inside is shown; there it stays centred too (nobody drags it blind)
+    extern bool g_vr_active;
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), g_vr_active ? ImGuiCond_Always : ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(620 * g_ui_scale, 560 * g_ui_scale), ImGuiCond_Appearing);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(200, 150), ImVec2(io.DisplaySize.x * 0.96f, io.DisplaySize.y * 0.96f));
     if (!ImGui::Begin("C-12: Final Resistance - settings", &g_open, ImGuiWindowFlags_NoCollapse)) { ImGui::End(); return; }
     bool changed = false;
     if (ImGui::Button(g_classic ? "Showing: CLASSIC  (Tab)" : "Showing: REMASTERED  (Tab)", ImVec2(250 * g_ui_scale, 0))) settings_toggle_classic();
@@ -300,6 +309,7 @@ static void draw_menu() {
     if (ImGui::Button("Resume (Esc)")) g_open = false;
     ImGui::SameLine(ImGui::GetWindowWidth() - 110 * g_ui_scale);
     if (ImGui::Button("Quit game", ImVec2(95 * g_ui_scale, 0))) g_quit = 1;
+    { ImVec2 p = ImGui::GetWindowPos(), s = ImGui::GetWindowSize(); g_menu_rect[0] = p.x; g_menu_rect[1] = p.y; g_menu_rect[2] = s.x; g_menu_rect[3] = s.y; }
     ImGui::End();
     if (changed) settings_apply();
 }
@@ -319,7 +329,9 @@ void ui_render() {
             armed = 0;
         }
     }
-    ImGui::GetIO().MouseDrawCursor = false;
+    // in a headset the menu is shown there too (vr.cpp): its picture needs the mouse pointer drawn in
+    extern bool g_vr_active;
+    ImGui::GetIO().MouseDrawCursor = g_open && g_vr_active;
     if (g_open) draw_menu();
     if (plat_time() < g_note_until) {
         ImDrawList* dl = ImGui::GetForegroundDrawList();
@@ -331,4 +343,12 @@ void ui_render() {
     }
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+    if (g_open && g_vr_active) {
+        ImDrawData* dd = ImGui::GetDrawData();
+        bool ok = hw_menu_begin((int)dd->DisplaySize.x, (int)dd->DisplaySize.y);
+        if (ok) ImGui_ImplDX11_RenderDrawData(dd);
+        // only the menu window goes to the headset, as large as the HUD allows (the whole window's picture
+        // made it a small panel there)
+        hw_menu_end(ok, g_menu_rect[0] - 4, g_menu_rect[1] - 4, g_menu_rect[2] + 8, g_menu_rect[3] + 8);
+    } else hw_menu_hide();
 }

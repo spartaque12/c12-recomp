@@ -37,6 +37,8 @@ namespace
     int g_aim_controller = 1;        // shots along the right controller
     int g_beam = 1;                  // laser beam from the right controller
     int g_hud_lazy = 1;              // the HUD follows the head's turn lazily (else fixed to the head)
+    int g_ctl_models = 0;            // draw the controllers' own models (from the SteamVR install)
+    float g_model_tune[6];           // their fine tuning: x, y, z (cm), pitch, yaw, roll (degrees)
     bool g_snapped;                  // the stick returned to centre since the last snap
     double g_last_frame_t;
     float g_hud_yaw;                 // the lazy HUD's direction (radians about +y)
@@ -103,6 +105,13 @@ namespace
         if (R.active && g_aim_controller && g_api->vr_to_world(&aim, o, rot)) g_api->set_aim_ray(1, o, rot);
         else g_api->set_aim_ray(0, nullptr, nullptr);
         g_api->vr_set_beam(R.active && g_beam, &aim, 25.0f, 0x1818b0);
+        if (g_api->version >= 8 && g_api->vr_controller_models)
+        {
+            C12VrPose grip[2];
+            for (int i = 0; i < 2; i++) { memcpy(grip[i].q, h[i].grip.q, sizeof grip[i].q); memcpy(grip[i].p, h[i].grip.p, sizeof grip[i].p); }
+            float t[6] = {g_model_tune[0] * 0.01f, g_model_tune[1] * 0.01f, g_model_tune[2] * 0.01f, g_model_tune[3], g_model_tune[4], g_model_tune[5]};
+            g_api->vr_controller_models(g_ctl_models, h[0].active ? &grip[0] : nullptr, h[1].active ? &grip[1] : nullptr, t);
+        }
     }
 
     bool g_on;                // session started (or waiting for the headset)
@@ -879,6 +888,13 @@ extern "C" __declspec(dllexport) int c12_mod_init(const C12ModApi *api)
     api->setting_bool("aim_controller", "Aim with the right controller", &g_aim_controller);
     api->setting_bool("beam", "Laser beam from the controller", &g_beam);
     api->setting_bool("hud_lazy", "HUD follows the head lazily (off = fixed to the view)", &g_hud_lazy);
+    api->setting_bool("controller_models", "Show the controllers (their models from your SteamVR install)", &g_ctl_models);
+    api->setting_float("model_x", "Controller model: right / left (cm)", &g_model_tune[0], -10.0f, 10.0f);
+    api->setting_float("model_y", "Controller model: up / down (cm)", &g_model_tune[1], -10.0f, 10.0f);
+    api->setting_float("model_z", "Controller model: back / forward (cm, + = back)", &g_model_tune[2], -10.0f, 10.0f);
+    api->setting_float("model_pitch", "Controller model: pitch (degrees, + = tip up)", &g_model_tune[3], -45.0f, 45.0f);
+    api->setting_float("model_yaw", "Controller model: yaw (degrees, + = turn left)", &g_model_tune[4], -45.0f, 45.0f);
+    api->setting_float("model_roll", "Controller model: roll (degrees)", &g_model_tune[5], -45.0f, 45.0f);
     vr::setLogSink(gameLog);
     api->on_frame(onFrame);
     std::string info;

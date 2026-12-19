@@ -45,3 +45,4 @@ bool gpu_desktop_ready(const struct GpuDisplay& d, double max_age = 0.15);   // 
 // extra triangles in the eye's own space (the controller beam), drawn with the scene of the eye being drawn
 struct N3Vtx; struct N3Mat;
 void level3d_vr_extra(const N3Vtx* v, int ntri, const N3Mat* m);                // head orientation the game camera was built from (this frame)
+void level3d_vr_extra2(const N3Vtx* v, int ntri, const N3Mat* m);   // a second batch (the controllers' models)

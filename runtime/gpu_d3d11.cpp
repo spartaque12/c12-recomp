@@ -46,10 +46,10 @@ struct XTarget {
 static XTarget xt[6];   // 2..7; 7 = the whole picture for the monitor (pictures at its rate)
 static ID3D11ShaderResourceView *vram_srv, *copy_srv, *upload_srv;
 static ID3D11VertexShader *vs_prim, *vs_full;
-static ID3D11PixelShader *ps_prim, *ps_upload, *ps_present, *ps_blit;
+static ID3D11PixelShader *ps_prim, *ps_upload, *ps_present, *ps_blit, *ps_part;
 static ID3D11InputLayout* layout;
 static ID3D11Buffer *vbuf, *cbuf;
-static ID3D11BlendState *bs_opaque, *bs_dual, *bs_sub;
+static ID3D11BlendState *bs_opaque, *bs_dual, *bs_sub, *bs_premul;
 static ID3D11RasterizerState *rs_scissor, *rs_plain;
 static ID3D11SamplerState *smp_linear, *smp_point;
 static int S = 4;          // scale
@@ -215,6 +215,7 @@ float4 ps_upload(FOut i) : SV_Target {
     return float4(float(t & 31u) / 31.0, float((t >> 5) & 31u) / 31.0, float((t >> 10) & 31u) / 31.0, max(float(t >> 15), src.z));
 }
 float4 ps_blit(FOut i) : SV_Target { return vram.SampleLevel(smp, i.uv, 0); }
+float4 ps_part(FOut i) : SV_Target { return vram.SampleLevel(smp, src.xy + i.uv * src.zw, 0); }
 float4 ps_present(FOut i) : SV_Target {
     float2 uv = src.xy + i.uv * src.zw;
     return float4(vram.SampleLevel(smp, uv, 0).rgb, 1);
@@ -546,6 +547,37 @@ static void n3_emit(const N3Vtx* v, const N3Mat& m, int kind, int dm) {
         o.fl[0] |= 4096;
         if (hd) o.fl[0] |= 512 | (hd->stp ? 1024 : 0);
         o.fl[2] = zn; o.fl[3] = zf;
+    }
+}
+
+// Many opaque, untextured triangles of one material (the VR controllers' models: tens of thousands a frame),
+// drawn at once without n3_tri's queue: the state and the vertex attributes are built once.
+void n3_tris_flat(const N3Vtx* v, int ntri, const N3Mat& m) {
+    if (!n3_on || ntri <= 0 || m.textured || m.semi) return;
+    GpuState s = n3_state(m);
+    float lim[4] = {0, 0, 255, 255};
+    float cx = (n3v.off_x + n3v.ofx) / 512.0f - 1.0f, cy = 1.0f - (n3v.off_y + n3v.ofy) / 256.0f;
+    float kx = n3v.h * n3v.ws_scale / 512.0f, ky = n3v.h / 256.0f;
+    s32 zn, zf;
+    float fzn = std::max(n3v.znear, 1e-3f), fzf = n3v.zfar;
+    memcpy(&zn, &fzn, 4); memcpy(&zf, &fzf, 4);
+    Vtx t{};
+    fill_attr(t, s, lim);
+    t.fl[0] |= 4096;
+    t.fl[2] = zn; t.fl[3] = zf;
+    t.z = N3_DEPTH_K;
+    for (int k = 0; k < ntri; k++) {
+        const N3Vtx* q = v + 3 * k;
+        if (q[0].z <= n3v.znear && q[1].z <= n3v.znear && q[2].z <= n3v.znear) continue;
+        begin_prim(s, BK_OPAQUE | DM_WRITE << 3, 3, n3v.clip_x1, n3v.clip_y1, n3v.clip_x2 + 1, n3v.clip_y2 + 1);
+        for (int i = 0; i < 3; i++) {
+            Vtx& o = verts[nverts++];
+            o = t;
+            o.x = cx * q[i].z + q[i].x * kx;
+            o.y = cy * q[i].z - q[i].y * ky;
+            o.w = q[i].z;
+            o.color = (q[i].rgb & 0xFFFFFF) | 0xFF000000u;
+        }
     }
 }
 
@@ -1008,6 +1040,7 @@ bool hw_backend_init() {
     dev->CreateVertexShader(b_vf->GetBufferPointer(), b_vf->GetBufferSize(), nullptr, &vs_full);
     dev->CreatePixelShader(b_pu->GetBufferPointer(), b_pu->GetBufferSize(), nullptr, &ps_upload);
     dev->CreatePixelShader(b_pp->GetBufferPointer(), b_pp->GetBufferSize(), nullptr, &ps_present);
+    if (ID3DBlob* b_pt = compile("ps_part", "ps_5_0")) { dev->CreatePixelShader(b_pt->GetBufferPointer(), b_pt->GetBufferSize(), nullptr, &ps_part); b_pt->Release(); }
     D3D11_INPUT_ELEMENT_DESC il[] = {
         {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 16, D3D11_INPUT_PER_VERTEX_DATA, 0},
@@ -1038,6 +1071,9 @@ bool hw_backend_init() {
     bl.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
     bl.RenderTarget[0].BlendOp = D3D11_BLEND_OP_REV_SUBTRACT;
     dev->CreateBlendState(&bl, &bs_sub);
+    bl.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE; bl.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA; bl.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+    bl.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE; bl.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA; bl.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    dev->CreateBlendState(&bl, &bs_premul);   // a premultiplied picture over another (the settings menu in VR)
 
     D3D11_RASTERIZER_DESC rd = {};
     rd.FillMode = D3D11_FILL_SOLID; rd.CullMode = D3D11_CULL_NONE; rd.DepthClipEnable = FALSE; rd.ScissorEnable = TRUE;
@@ -1165,6 +1201,74 @@ void hw_xtarget_copy_display(int which, const GpuDisplay& d) {
     ctx->PSSetSamplers(0, 1, &smp_linear);
     ctx->PSSetConstantBuffers(0, 1, &cbuf);
     set_cb(0, d.x / 1024.0f, d.y / 512.0f, d.w / 1024.0f, d.h / 512.0f);
+    ctx->Draw(3, 0);
+    ID3D11ShaderResourceView* nul = nullptr;
+    ctx->PSSetShaderResources(0, 1, &nul);
+    cur_kind = -1;
+}
+
+// ---- the settings menu in a headset ----------------------------------------------------------------
+// ui_render draws the menu a second time into this transparent picture (premultiplied: drawn over 0), which
+// vr.cpp lays over the headset's HUD and cinema pictures - the window's menu never reaches the headset.
+static ID3D11Texture2D* menu_tex;
+static ID3D11RenderTargetView* menu_rtv;
+static ID3D11ShaderResourceView* menu_srv;
+static int menu_w, menu_h;
+static float menu_part[4];   // the part of the picture the menu covers: x, y, w, h in pixels
+static bool menu_valid;
+bool hw_menu_begin(int w, int h) {
+    menu_valid = false;
+    if (!dev || w <= 0 || h <= 0) return false;
+    flush();
+    if (!menu_tex || menu_w != w || menu_h != h) {
+        rel(menu_rtv); rel(menu_srv); rel(menu_tex);
+        D3D11_TEXTURE2D_DESC td = {};
+        td.Width = w; td.Height = h; td.MipLevels = 1; td.ArraySize = 1; td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        td.SampleDesc.Count = 1; td.Usage = D3D11_USAGE_DEFAULT; td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        if (FAILED(dev->CreateTexture2D(&td, nullptr, &menu_tex))) { menu_w = menu_h = 0; return false; }
+        dev->CreateRenderTargetView(menu_tex, nullptr, &menu_rtv);
+        dev->CreateShaderResourceView(menu_tex, nullptr, &menu_srv);
+        menu_w = w; menu_h = h;
+    }
+    const float clear0[4] = {0, 0, 0, 0};
+    ctx->ClearRenderTargetView(menu_rtv, clear0);
+    ctx->OMSetRenderTargets(1, &menu_rtv, nullptr);
+    D3D11_VIEWPORT vp = {0, 0, (float)w, (float)h, 0, 1};
+    ctx->RSSetViewports(1, &vp);
+    cur_kind = -1;
+    return true;
+}
+void hw_menu_end(bool drawn, float x, float y, float w, float h) {
+    x = std::max(x, 0.0f); y = std::max(y, 0.0f);
+    w = std::min(w, menu_w - x); h = std::min(h, menu_h - y);
+    menu_part[0] = x; menu_part[1] = y; menu_part[2] = w; menu_part[3] = h;
+    menu_valid = drawn && menu_srv && ps_part && w > 8 && h > 8;
+    ctx->OMSetRenderTargets(1, &bb_rtv, nullptr);
+    cur_kind = -1;
+}
+void hw_menu_hide() { menu_valid = false; }
+// the menu over extra target which, as large as fits, centred
+void hw_xtarget_overlay_menu(int which) {
+    if (!menu_valid || which < 2 || which > 7) return;
+    XTarget& t = xt[which - 2];
+    if (!t.rtv) return;
+    flush();
+    float k = std::min(t.w / menu_part[2], t.h / menu_part[3]);
+    float w = menu_part[2] * k, h = menu_part[3] * k;
+    D3D11_VIEWPORT vp = {(t.w - w) * 0.5f, (t.h - h) * 0.5f, w, h, 0, 1};
+    ctx->OMSetRenderTargets(1, &t.rtv, nullptr);
+    ctx->RSSetViewports(1, &vp);
+    ctx->RSSetState(rs_plain);
+    float bf[4] = {1, 1, 1, 1};
+    ctx->OMSetBlendState(bs_premul, bf, ~0u);
+    ctx->IASetInputLayout(nullptr);
+    ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    ctx->VSSetShader(vs_full, nullptr, 0);
+    ctx->PSSetShader(ps_part, nullptr, 0);
+    ctx->PSSetShaderResources(0, 1, &menu_srv);
+    ctx->PSSetConstantBuffers(0, 1, &cbuf);
+    set_cb(0, menu_part[0] / menu_w, menu_part[1] / menu_h, menu_part[2] / menu_w, menu_part[3] / menu_h);
+    ctx->PSSetSamplers(0, 1, &smp_linear);
     ctx->Draw(3, 0);
     ID3D11ShaderResourceView* nul = nullptr;
     ctx->PSSetShaderResources(0, 1, &nul);
