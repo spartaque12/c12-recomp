@@ -62,6 +62,7 @@ bool n3_available();                          // the D3D11 renderer is active
 void n3_begin(const N3View& v);
 void n3_tri(const N3Vtx v[3], const N3Mat& m);
 void n3_end();
+void n3_tris_flat(const N3Vtx* v, int ntri, const N3Mat& m);   // many opaque untextured triangles of one material, drawn at once
 void n3_invalidate();                         // forget the depth buffers (PS1 polygons stop depth testing)
 
 // Depth: reversed, infinite-far mapping. NDC depth = N3_DEPTH_K / z (1 at z = N3_DEPTH_K, 0 at infinity),

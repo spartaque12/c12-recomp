@@ -20,6 +20,7 @@ static void api_log(const char* msg) { logf("[mod] %s\n", msg); }
 static int api_hook(uint32_t addr, C12HookFn fn) { return hook_set(GA(addr), (HookFn)fn) ? 1 : 0; }
 static void api_call(uint32_t addr) { Ctx* c = &g_ctx; u32 ra = c->r[31]; guest_call(c, GA(addr)); c->r[31] = ra; }
 static uint32_t api_addr(uint32_t pal) { return GA(pal); }
+static int api_hook_native(uint32_t addr, C12HookFn fn) { return hook_set(addr, (HookFn)fn) ? 1 : 0; }
 static uint32_t api_r32(uint32_t a) { return mem_r32(&g_ctx, a); }
 static void api_w32(uint32_t a, uint32_t v) { mem_w32(&g_ctx, a, v); }
 static void api_on_frame(void (*cb)(void)) { g_frame_cbs.push_back(cb); }
@@ -64,6 +65,7 @@ extern int g_aim_to_view;
 extern int g_pad_forward;
 extern int g_pad_dir;
 extern int g_laser_beam;
+extern int g_vr_show_hands;
 extern long g_cam_mx, g_cam_my;
 u16 pad_user_buttons();
 void pad_user_analog(u8 out[4]);
@@ -84,7 +86,7 @@ static void api_mouse_look(float* yaw, float* pitch) {
 }
 static int api_game_option(const char* key, int value) {
     int* p = !key ? nullptr : !strcmp(key, "cam_autocenter") ? &g_cfg.cam_autocenter : !strcmp(key, "mouse_direct_cam") ? &g_cfg.mouse_direct_cam :
-             !strcmp(key, "interp") ? &g_cfg.interp : !strcmp(key, "scope_overlay") ? &g_scope_overlay : !strcmp(key, "aim_to_view") ? &g_aim_to_view : !strcmp(key, "pad_forward") ? &g_pad_forward : !strcmp(key, "laser_beam") ? &g_laser_beam : !strcmp(key, "pad_dir") ? &g_pad_dir : nullptr;
+             !strcmp(key, "interp") ? &g_cfg.interp : !strcmp(key, "scope_overlay") ? &g_scope_overlay : !strcmp(key, "aim_to_view") ? &g_aim_to_view : !strcmp(key, "pad_forward") ? &g_pad_forward : !strcmp(key, "laser_beam") ? &g_laser_beam : !strcmp(key, "pad_dir") ? &g_pad_dir : !strcmp(key, "vr_show_hands") ? &g_vr_show_hands : nullptr;
     if (!p) return -1;
     int prev = *p;
     *p = value;
@@ -165,6 +167,7 @@ void mods_init() {
     api.call = api_call;
     api.addr = api_addr;
     api.region = C12_REGION_NAME;
+    api.hook_native = api_hook_native;
     api.read32 = api_r32;
     api.write32 = api_w32;
     api.on_frame = api_on_frame;

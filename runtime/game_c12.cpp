@@ -439,12 +439,24 @@ static void hook_cam_stick(Ctx* c, RecompFn orig) {
 }
 
 // ---- shots go to the crosshair ---------------------------------------------------------------------
-// 80073474 / 80073804 fire the hero's guns. The weapon object is in the global at 800efdc8; its world
-// MATRIX at +0x14 (rotation s16, 4096 = 1.0; position s32 at +0x28) comes from the hand animation.
-// The shot is traced from the muzzle (the matrix applied to the local point at *(obj+0xbc)+0) along
-// the matrix's third column, for the gun's range (squared, at *(obj+0xbc)+0x50); the end point (the
-// hit, or the end of the range) is left at *(obj+0xbc)+0x38. The muzzle flash and the tracer are drawn
-// afterwards from the model's own matrix, so they stay with the visible gun.
+// Every gun has its own per-frame callbacks (an update one and a draw one, through a per-object-type
+// table, no static caller) and in them its own function per trigger, which reads the gun's own ammo
+// count (800F38EC AG-35, F0 RV-40, F2 XK-50, F4 ion cannon, F6 alien plasma). Those are hooked here,
+// one by one: 80073474 / 80073804 (AG-35 shot / grenade), 8007b7a8 / 8007bbec (RV-40), 80078b3c /
+// 8007afc8 (XK-50), 80075574 / 800768c8 + 80076f34 (ion cannon: shot / beam start + each beam tick),
+// 8006e2c4 / 8006f414 (alien plasma). The ion cannon's and the plasma's fire from inside their DRAW
+// callbacks (80074c20, 8006e060), right after those re-attach the gun to the hand (8006be80 on the US
+// build), so hooking the whole callback was undone before the shot; only the trigger functions
+// themselves are safe. All are PAL addresses (SCES-03364) remapped through GA() by runtime/region_X.inc
+// (80073474 is 0x80073888 on the US build); an address read off another release's exe must NOT go
+// through GA() - region_addr() does not reject a PAL-range address it has no exact mapping for, it
+// returns its nearest neighbour's mapping and silently hooks the wrong place. The weapon object is in the
+// global at 800efdc8; its world MATRIX at +0x14 (rotation s16, 4096 = 1.0; position s32 at +0x28) comes
+// from the hand animation. A hitscan shot is traced from the muzzle (the matrix applied to the local
+// point at *(obj+0xbc)+0) along the matrix's third column, for the gun's range (squared, at
+// *(obj+0xbc)+0x50); the end point (the hit, or the end of the range) is left at *(obj+0xbc)+0x38. A
+// projectile starts along that column the same way. The muzzle flash and the tracer are drawn afterwards
+// from the model's own matrix, so they stay with the visible gun.
 // In the game's scope view the gun already fires through the crosshair. In a mod's first-person view
 // (game_option "aim_to_view") the gun is beside the eye, so for the duration of the call the matrix is
 // replaced by the camera's (view object 800f0110: rotation at +0x0c, rows = (right, down, forward)
@@ -476,7 +488,12 @@ static void fire_aimed(Ctx* c, RecompFn orig, double fwd) {
     u32 obj = mem_r32(c, GA(0x800efdc8));
     bool scope = (mem_r32(c, GA(0x800efdfc)) & 0x400) || (s16)mem_r16(c, GA(0x800f0ca4)) == 1;
     u32 st = (obj >> 24) == 0x80 ? mem_r32(c, obj + 0xbc) : 0;
-    if (!g_aim_to_view || scope || !g_aim_fix || (st >> 24) != 0x80) { orig(c); if (st) log_shot(c, obj, "(game)"); return; }
+    // The mod steps aside in the game's own aim-down-sights view (it already fires through the crosshair
+    // there) UNLESS a VR controller is the one aiming: entering that view clears aim_to_view, but the
+    // controller ray (g_aim_ray_set) is tracked independently of it, so every weapon keeps aiming with the
+    // hand instead of falling back to the game's lock-on (which follows the hero's facing, the head in VR).
+    bool use_fix = g_aim_ray_set || (g_aim_to_view && !scope);
+    if (!use_fix || !g_aim_fix || (st >> 24) != 0x80) { orig(c); if (st) log_shot(c, obj, "(game)"); return; }
     const u32 vo = GA(0x800f0110);
     u16 rot[9];
     u32 pos[3];
@@ -512,13 +529,39 @@ static void fire_aimed(Ctx* c, RecompFn orig, double fwd) {
     }
 }
 
+// 80071f5c throws the blade's second attack, called from the hero's animation (not from the blade's own
+// callbacks): from the blade's position (*(hero+0x54)+0x28) toward the lock-on target (8006c05c below),
+// else along the matrix of the object in 800efdd0 (or the blade's own while 800f14b8 is set) - the
+// body's facing, the head in VR. With a controller aiming, both matrices look along it for the call.
+static void hook_blade_throw(Ctx* c, RecompFn orig) {
+    u32 hero = mem_r32(c, GA(0x800efdb8)), aim = mem_r32(c, GA(0x800efdd0));
+    u32 blade = (hero >> 24) == 0x80 ? mem_r32(c, hero + 0x54) : 0;
+    if (!g_aim_ray_set || !g_aim_fix || (blade >> 24) != 0x80 || (aim >> 24) != 0x80) { orig(c); return; }
+    u16 rb[9], ra[9];
+    for (int i = 0; i < 9; i++) {
+        rb[i] = (u16)mem_r16(c, blade + 0x14 + i * 2);
+        ra[i] = (u16)mem_r16(c, aim + 0x14 + i * 2);
+    }
+    for (int i = 0; i < 9; i++) {
+        u16 v = (u16)(s16)lround(g_aim_ray_rot[i] * 4096.0);
+        mem_w16(c, blade + 0x14 + i * 2, v);
+        mem_w16(c, aim + 0x14 + i * 2, v);
+    }
+    orig(c);
+    for (int i = 0; i < 9; i++) mem_w16(c, aim + 0x14 + i * 2, ra[i]);
+    for (int i = 0; i < 9; i++) mem_w16(c, blade + 0x14 + i * 2, rb[i]);
+}
+
 // 8006c05c() returns the target the hero's shots go to (his lock-on target), or 0. In a mod's
 // first-person view a target is only used when it lies within 3 degrees of the screen centre, so
 // shots go where you look instead of jumping to an enemy elsewhere on screen.
 static void hook_shot_target(Ctx* c, RecompFn orig) {
     orig(c);
     u32 t = c->r[2];
-    if (!g_aim_to_view || !g_aim_origin_set || (t >> 24) != 0x80) return;
+    // Same override as fire_aimed: a VR controller ray restricts the lock-on even while the mod's own
+    // aim_to_view/aim_origin are cleared for the game's aim-down-sights view.
+    bool use_fix = g_aim_ray_set || (g_aim_to_view && g_aim_origin_set);
+    if (!use_fix || (t >> 24) != 0x80) return;
     const u32 vo = GA(0x800f0110);
     double along = 0, d2 = 0, p[3], f[3];
     for (int i = 0; i < 3; i++) {
@@ -541,9 +584,19 @@ static void hook_trace(Ctx* c, RecompFn orig) {
 }
 
 void game_init() {
-    hook_set(GA(0x80073474), hook_fire);
+    hook_set(GA(0x80073474), hook_fire);   // each gun's own fire function per trigger (region_X.inc remaps per release)
+    hook_set(GA(0x8007b7a8), hook_fire);   // RV-40 main, second
+    hook_set(GA(0x8007bbec), hook_fire);
+    hook_set(GA(0x80078b3c), hook_fire);   // XK-50 main, second
+    hook_set(GA(0x8007afc8), hook_fire);
+    hook_set(GA(0x80075574), hook_fire);   // ion cannon main, second (start, then each tick of the beam)
+    hook_set(GA(0x800768c8), hook_fire);
+    hook_set(GA(0x80076f34), hook_fire);
+    hook_set(GA(0x8006e2c4), hook_fire);   // alien plasma main, second
+    hook_set(GA(0x8006f414), hook_fire);
     hook_set(GA(0x8006c05c), hook_shot_target);
     hook_set(GA(0x80073804), hook_fire_grenade);
+    hook_set(GA(0x80071f5c), hook_blade_throw);
     if (g_trace_fn) hook_set(g_trace_fn, hook_trace);
     hook_set(GA(0x80015b50), hook_cam_stick);
     hook_set(GA(0x80065db8), hook_frustum_corners);

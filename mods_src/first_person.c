@@ -20,9 +20,13 @@
  *   *(*(obj+0x88))  the object's model instance: draw flags at +0x0c (bit 0 = do not draw; this is
  *                   what the game's scope view sets for the hero) and the matrix that is actually
  *                   drawn at +0x74 (position at +0x88).
- *   80073394        per-frame callback of the weapon object (the object being processed is in the
- *                   global at 800efdc8): attaches the weapon to the hero's hand. The object is drawn
- *                   after its callback, so the mod moves the weapon as soon as the callback returns.
+ *   80073394        per-frame callback of the AG-35 (the object being processed is in the global at
+ *                   800efdc8). Every gun has its own; each one first calls the shared routine that
+ *                   attaches the gun to the hero's hand (US 8006be80; its code differs between releases,
+ *                   so it is found from the call at 80073394+0x14, identical in every release). The
+ *                   ion cannon's and the alien plasma's then fire from the gun's matrix, the laser's and
+ *                   the plasma's shots keep steering by it, and the gun is drawn afterwards, so the mod
+ *                   moves the weapon as soon as the attach routine returns.
  *
  * Build: mods_src\build_mods.ps1  ->  mods\first_person.dll
  */
@@ -45,6 +49,9 @@ static int look_valid, saved_ac2 = -1;
 static int laser_beam = 0;         /* draw the laser sight's beam (its dot is always drawn) */
 static int face_view = 1;          /* the hero faces where you look when standing still */
 static int cs_move = 1;           /* move relative to the view at once: backpedal and strafe (CS-style) */
+static int linear_move = 1;        /* with cs_move: speed follows the stick, no run-up and no slide */
+static float lin_m = -1.0f;        /* this frame's stick-driven fraction of the game's speed, -1 = not driving */
+static int lin_stop;               /* ticks left to cancel the game's slide after the stick was let go */
 static float scope_walk = 12.0f;    /* walking speed while aiming (game units per frame; running is 41) */
 static int scope_move;
 static float scope_dx, scope_dz;
@@ -139,6 +146,8 @@ static void set_facing(uint32_t hero, int a) {
     w16(hero + 0x14 + 16, (int)(c * 4096.0f));   /* m22 */
 }
 
+static int on_foot(uint32_t hero);
+
 static void restore(uint32_t hero, int scope) {
     if (!was_on) return;
     if (is_ptr(hero) && !scope) set_hidden(hero, 0);
@@ -149,6 +158,7 @@ static void restore(uint32_t hero, int scope) {
     api->game_option("pad_forward", 0);
     cur_move_a = -1;
     cur_face_a = -1;
+    lin_m = -1.0f;
     if (saved_autocenter >= 0) { api->game_option("cam_autocenter", saved_autocenter); saved_autocenter = -1; }
     was_on = 0;
     vm_ok = 0;
@@ -314,6 +324,23 @@ static void apply(void) {
             float dx = vm_f[0] * my + vm_r[0] * mx, dz = vm_f[2] * my + vm_r[2] * mx;
             move_a = (int)(atan2_4096(dx, dz)) & 0xfff;
         }
+        /* Linear movement. The game sets off creeping when the stick starts in its middle (a thumb pushing
+         * it) and only runs most of a second later; its physics then ramps the speed up (+10 a tick to 35)
+         * and slides on after the stick is let go. So while the stick is out the game is told "run"
+         * (pad_forward 1; the direction is the mod's anyway), its speed is scaled by how far the stick is
+         * out and reached at once (physics_hook), and the slide is cancelled on letting go. The stick's
+         * own length counts (a strong stick also presses the d-pad - that is full length only without it). */
+        int drive = linear_move && move_a >= 0 && is_ptr(hero) && on_foot(hero);
+        if (drive) {
+            float sl = fsqrt1((float)(lx * lx + ly * ly)) / 127.0f;
+            if (sl < 0.2f && (b & 0xF0u)) sl = 1.0f;
+            float m = (sl - 40.0f / 127.0f) / (1.0f - 40.0f / 127.0f);
+            lin_m = m < 0.05f ? 0.05f : m > 1.0f ? 1.0f : m;
+        } else {
+            if (lin_m >= 0.0f) lin_stop = 4;
+            lin_m = -1.0f;
+        }
+        api->game_option("pad_forward", drive ? 1 : 0);
         /* the game runs straight "forward" relative to its camera; for the hero's update (which comes
          * before the next camera update) the camera's yaw is turned to the movement direction - the
          * picture was already built from the real view above */
@@ -344,12 +371,30 @@ static void apply(void) {
     vm_ok = 1;
 }
 
+/* VR: where each gun sits in the hand, cm along its barrel (+ = forward): the model's origin is not at the
+ * grip on every gun. By the weapon object's type (*(obj+0x10)+0x32). */
+static float grip_smg, grip_rpg, grip_laser, grip_ion, grip_plasma, grip_blade;
+static int show_hands;   /* draw the real controllers (an axis cross at each grip) while adjusting these */
+static float grip_of(uint32_t gun) {
+    uint32_t d = (uint32_t)r32(gun + 0x10);
+    switch (is_ptr(d) ? r16(d + 0x32) : -1) {
+    case 4: return grip_smg;
+    case 46: return grip_rpg;
+    case 45: return grip_laser;
+    case 44: return grip_ion;
+    case 43: return grip_plasma;
+    case 3: return grip_blade;
+    }
+    return 0.0f;
+}
+
 /* VR: the weapon sits in the tracked right hand, pointing where the controller points. */
 static void place_weapon(uint32_t gun, const float hp[3], const float hr[9]) {
     float ax[3][3], base[3];   /* ax[k] = k-th local axis of the weapon in world space */
     for (int k = 0; k < 3; k++)
         for (int i = 0; i < 3; i++) ax[k][i] = hr[i * 3 + k];
-    for (int i = 0; i < 3; i++) base[i] = hp[i];
+    float fwd = grip_of(gun) * 1.83f;   /* cm -> game units (the VR world scale's default 183 per metre) */
+    for (int i = 0; i < 3; i++) base[i] = hp[i] + ax[2][i] * fwd;
     uint32_t model = model_of(gun);
     for (int i = 0; i < 3; i++) {
         int t = (int)base[i];
@@ -490,6 +535,7 @@ static void visibility_hook(uint32_t* r, C12OrigFn orig) {
 }
 
 static void render_hook(uint32_t* r, C12OrigFn orig) {
+    api->game_option("vr_show_hands", show_hands);
     saved_eye_vo = 0;
     in_render = 1;
     frame_pass = 1;
@@ -524,7 +570,8 @@ static void weapon_hook(uint32_t* r, C12OrigFn orig) {
     orig(r);
     C12VrPose vh;
     float hp[3], hr[9];
-    if (was_on && vm_ok && is_ptr(hero) && is_ptr(cur) && cur == (uint32_t)r32(hero + 0x54) && (uint32_t)r32(cur + 0x50) == hero &&
+    /* also in the scope view (R2): there the gun's matrix steers the laser's and the plasma's shots too */
+    if (((was_on && vm_ok) || (enabled && in_scope)) && is_ptr(hero) && is_ptr(cur) && cur == (uint32_t)r32(hero + 0x54) && (uint32_t)r32(cur + 0x50) == hero &&
         api->version >= 5 && api->vr_get_hand(1, &vh) && api->vr_to_world(&vh, hp, hr))
         place_weapon(cur, hp, hr);   /* VR: the weapon follows the controller */
 }
@@ -641,7 +688,24 @@ static void physics_hook(uint32_t* r, C12OrigFn orig) {
         api->write32(r[5] + 8, (uint32_t)(int32_t)(scope_dz * 4096.0f));
         r[6] = (uint32_t)(int)scope_walk;
     }
+    /* Linear movement (see the camera hook): the physics body (*(hero+0x9c)) keeps its current speed at
+     * +0x84, which it raises towards the wanted speed by 10 a tick, and a slide velocity (x, y, z at +0x64,
+     * 1/4096 units a tick) the game sets when the hero stops. */
+    uint32_t tg = is_ptr(hero) ? (uint32_t)r32(hero + 0x9c) : 0;
+    int lin = linear_move && was_on && !in_scope && r[4] == hero && is_ptr(tg) && on_foot(hero);
+    if (lin && lin_m >= 0.0f && (int)r[6] > 0 && (int)r[6] <= 64) {
+        int s = (int)((float)(int)r[6] * lin_m + 0.5f);
+        r[6] = (uint32_t)(s < 1 ? 1 : s);
+        w32(tg + 0x84, (int)r[6]);
+    } else if (lin && lin_m < 0.0f && lin_stop > 0 && (int)r[6] > 0 && (int)r[6] <= 64) {
+        r[6] = 0;   /* the game read "run" once more before the stick was let go */
+        w32(tg + 0x84, 0);
+    }
     orig(r);
+    if (lin && lin_m < 0.0f && lin_stop > 0) {
+        lin_stop--;
+        w32(tg + 0x64, 0); w32(tg + 0x68, 0); w32(tg + 0x6c, 0);
+    }
 }
 
 /* A save state was loaded: the view and the scope bookkeeping start again from the game's own camera. */
@@ -670,6 +734,14 @@ __declspec(dllexport) int c12_mod_init(const C12ModApi* a) {
     api->setting_bool("direct_look", "Direct mouse look (no camera easing)", &direct_look);
     api->setting_bool("strafe", "Keep looking where you aim while moving (strafe)", &strafe);
     api->setting_bool("cs_move", "CS-style movement (backpedal and strafe relative to the view)", &cs_move);
+    api->setting_bool("show_hands", "VR: show the real controllers (to adjust the grips below)", &show_hands);
+    api->setting_float("grip_smg", "VR: AG-35 in the hand (cm, + = forward)", &grip_smg, -40.0f, 40.0f);
+    api->setting_float("grip_rpg", "VR: RV-40 in the hand (cm, + = forward)", &grip_rpg, -40.0f, 40.0f);
+    api->setting_float("grip_laser", "VR: XK-50 laser in the hand (cm, + = forward)", &grip_laser, -40.0f, 40.0f);
+    api->setting_float("grip_ion", "VR: ion cannon in the hand (cm, + = forward)", &grip_ion, -40.0f, 40.0f);
+    api->setting_float("grip_plasma", "VR: alien plasma in the hand (cm, + = forward)", &grip_plasma, -40.0f, 40.0f);
+    api->setting_float("grip_blade", "VR: blade in the hand (cm, + = forward)", &grip_blade, -40.0f, 40.0f);
+    api->setting_bool("linear_move", "Speed follows the stick at once (no run-up, no slide; with CS-style movement)", &linear_move);
     api->setting_float("scope_walk", "Walking speed while aiming (0 = keys turn the aim; running is 41)", &scope_walk, 0.0f, 41.0f);
     api->setting_bool("scope_fov", "Same field of view in the scope (R2)", &scope_fov);
     api->setting_bool("laser_beam", "Laser sight beam (the dot stays)", &laser_beam);
@@ -680,5 +752,9 @@ __declspec(dllexport) int c12_mod_init(const C12ModApi* a) {
     api->hook(0x80035d90, scope_open_hook);
     api->hook(0x80053da0, controls_hook);
     if (api->version >= 3) api->on_state_loaded(state_loaded);
+    if (api->version >= 8) {   /* the hand attach routine every gun calls: the jal at 80073394+0x14 */
+        uint32_t w = (uint32_t)r32(A(0x80073394) + 0x14);
+        if ((w >> 26) == 3) api->hook_native(0x80000000u | ((w & 0x03FFFFFFu) << 2), weapon_hook);
+    }
     return api->hook(0x80018320, camera_hook) && api->hook(0x80065494, draw_hook) && api->hook(0x80073394, weapon_hook) && api->hook(0x8001dea0, steer_hook) && api->hook(0x8002c048, physics_hook) && api->hook(0x8003836c, render_hook) && api->hook(0x8002bb90, move_prep_hook) && api->hook(0x80022154, run_hook) && api->hook(0x8006540c, visibility_hook);
 }

@@ -22,7 +22,7 @@
 #pragma once
 #include <stdint.h>
 
-#define C12_MOD_API_VERSION 7   /* check api->version >= the version your mod was written for */
+#define C12_MOD_API_VERSION 8   /* check api->version >= the version your mod was written for */
 
 #ifdef __cplusplus
 extern "C" {
@@ -71,7 +71,8 @@ typedef struct C12ModApi {
      * value (-1 = unknown key) so the mod can put it back. Keys: "cam_autocenter" (0/1),
      * "mouse_direct_cam" (0/1), "interp" (0/1), "scope_overlay" (0 = draw the game's scope view
      * without its scan lines and green tint), "pad_forward" (1 = the game sees only "run straight forward" as movement input, 2 = no movement input at all), "aim_to_view" (1 = shots go to the screen centre), "laser_beam" (0 = hide the laser sight's beam, keep its dot),
-     * "pad_dir" (-1 = off, 0..4095 = the game sees the movement input as the stick pushed fully at this angle: 0 = up, 1024 = right). */
+     * "pad_dir" (-1 = off, 0..4095 = the game sees the movement input as the stick pushed fully at this angle: 0 = up, 1024 = right),
+     * "vr_show_hands" (1 = draw each tracked controller in the headset as a small axis cross at its grip). */
     int (*game_option)(const char* key, int value);
     /* Take the mouse movement collected since the last call, already scaled by the user's
      * sensitivity and invert settings into game angle units (4096 = full turn): yaw > 0 = right,
@@ -137,6 +138,15 @@ typedef struct C12ModApi {
      * but its own addresses, so addr() matters there too). */
     uint32_t (*addr)(uint32_t pal_address);
     const char* region;
+    /* ---- version 8 ---- */
+    /* hook() by the running release's own address, for a function whose code differs between releases (no
+     * PAL address of its own): found e.g. from a call in an identical function (read32 of its jal). */
+    int (*hook_native)(uint32_t addr, C12HookFn fn);
+    /* The controllers' own 3D models, found in the user's SteamVR install (never shipped), drawn at each
+     * hand's OpenXR grip pose (tracking space; null = not tracked). tune moves them: x, y, z (metres, along the
+     * grip's axes) and pitch, yaw, roll (degrees), for the right hand; the left hand's is mirrored. on = 0
+     * hides them. Call every frame. */
+    void (*vr_controller_models)(int on, const C12VrPose* left_grip, const C12VrPose* right_grip, const float tune[6]);
 } C12ModApi;
 
 #ifdef __cplusplus

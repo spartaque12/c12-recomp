@@ -35,6 +35,7 @@ struct Config {
     int shot_every = 0;
     int dump_textures = 0;
     std::string input_script;   // scripted pad input for tests
+    std::string record_input;   // writes every button press, as "from to NAMES" lines, to this file as you play
     int hd_enabled = 1;         // use the HD texture pack
     int interp = 1;             // motion-interpolated in-between frames (smooth 50 fps)
     int present_linear = 1;     // smooth scaling to the window

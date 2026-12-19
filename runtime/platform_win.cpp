@@ -217,6 +217,31 @@ static void pads_selftest() {
     logf("pad self-test: %s\n", bad ? "FAILED" : "all ok");
 }
 
+// record_input=<path> (c12.ini): every button's press/release, as "from to NAME" lines (the same
+// format --input reads back), written as you play so a real session can be replayed exactly.
+static FILE* g_record_f;
+static int g_record_press_frame[16];
+static bool g_record_was_down[16];
+static void record_input_frame(u16 down, const u8 ax[4]) {
+    (void)ax;
+    if (g_cfg.record_input.empty()) return;
+    if (!g_record_f) {
+        g_record_f = fopen(g_cfg.record_input.c_str(), "w");
+        for (int i = 0; i < 16; i++) g_record_press_frame[i] = -1;
+    }
+    if (!g_record_f) return;
+    for (int b = 0; b < 16; b++) {
+        bool now = (down & (1u << b)) != 0;
+        if (now && !g_record_was_down[b]) g_record_press_frame[b] = g_frame;
+        else if (!now && g_record_was_down[b] && g_record_press_frame[b] >= 0) {
+            fprintf(g_record_f, "%d %d %s\n", g_record_press_frame[b], g_frame, g_btn_names[b].name);
+            fflush(g_record_f);
+            g_record_press_frame[b] = -1;
+        }
+        g_record_was_down[b] = now;
+    }
+}
+
 void plat_input_poll() {
     u32 sdown = 0;
     int smx = 0, smy = 0;
@@ -359,6 +384,7 @@ aim_done:
     { extern void vr_pad_merge(u32& down, u8 ax[4]); u32 d32 = down; vr_pad_merge(d32, ax); down = (u16)d32; }
     g_user_buttons = down;
     memcpy(g_user_axes, ax, 4);
+    record_input_frame(down, ax);
     if (g_pad_forward == 1) {   // a mod steers the movement itself: the game sees "run straight forward"
         down = (down & ~0xF0u) | (1u << 4);
         ax[2] = ax[3] = 128;

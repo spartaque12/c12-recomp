@@ -62,6 +62,7 @@ static void parse_kv(const std::string& k, const std::string& v) {
     else if (k == "shot_from") { extern int g_shot_from; g_shot_from = atoi(v.c_str()); }
     else if (k == "ws_flags") { extern int g_ws_flags; g_ws_flags = atoi(v.c_str()); }
     else if (k == "aim_fix") { extern int g_aim_fix; g_aim_fix = atoi(v.c_str()); }
+    else if (k == "record_input") g_cfg.record_input = v;
     else if (k == "store_watch") { extern u32 g_store_watch; g_store_watch = strtoul(v.c_str(), nullptr, 16) & 0x1FFFFF; }
     else if (k == "load_state") { extern std::string g_state_file; g_state_file = v; }
     else if (k == "state_file") { extern std::string g_state_file; g_state_file = v; }

@@ -18,6 +18,7 @@
 #include <algorithm>
 #include "gpu3d.h"
 #include <string.h>
+#include <vector>
 
 extern float g_ws_scale, g_fov_mult;
 GpuDisplay gpu_display();
@@ -148,15 +149,9 @@ static void rotv(const float q[4], const float v[3], float o[3]) {
     o[1] = v[1] + q[3] * t[1] + (q[2] * t[0] - q[0] * t[2]);
     o[2] = v[2] + q[3] * t[2] + (q[0] * t[1] - q[1] * t[0]);
 }
-// the beam as two camera-facing triangles in eye `v`'s own space (game axes and units)
-static N3Vtx g_beam_tri[6];
-static N3Mat g_beam_mat;
-static int beam_for_eye(const C12VrView& v, float upm) {
-    if (!g_beam_on) return 0;
-    float f[3], fwd0[3] = {0, 0, -1};
-    rotv(g_beam_from.q, fwd0, f);
-    float pa[3], pb[3];
-    for (int i = 0; i < 3; i++) { pa[i] = g_beam_from.p[i]; pb[i] = pa[i] + f[i] * g_beam_len; }
+// A line from pa to pb (tracking space, metres) as two camera-facing triangles in eye `v`'s own space
+// (game axes and units), hw metres either side; appended at out, returns the triangles written (0 or 2).
+static int seg_for_eye(const C12VrView& v, float upm, const float pa[3], const float pb[3], u32 rgb, float hw, N3Vtx* out) {
     float iq[4];
     q_conj(v.eye.q, iq);
     auto to_eye = [&](const float p[3], float o[3]) {
@@ -172,18 +167,51 @@ static int beam_for_eye(const C12VrView& v, float upm) {
     float s[3] = {d[1] * mid[2] - d[2] * mid[1], d[2] * mid[0] - d[0] * mid[2], d[0] * mid[1] - d[1] * mid[0]};
     float sl = sqrtf(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]);
     if (sl < 1e-4f) return 0;
-    float hw = 0.004f * upm;   // 8 mm wide
-    for (int i = 0; i < 3; i++) s[i] *= hw / sl;
+    for (int i = 0; i < 3; i++) s[i] *= hw * upm / sl;
     float c0[3], c1[3], c2[3], c3[3];
     for (int i = 0; i < 3; i++) { c0[i] = a[i] - s[i]; c1[i] = a[i] + s[i]; c2[i] = b[i] - s[i]; c3[i] = b[i] + s[i]; }
-    u32 rgb = g_beam_rgb & 0xffffff;
-    g_beam_tri[0] = N3Vtx{c0[0], c0[1], c0[2], 0, 0, rgb}; g_beam_tri[1] = N3Vtx{c1[0], c1[1], c1[2], 0, 0, rgb}; g_beam_tri[2] = N3Vtx{c2[0], c2[1], c2[2], 0, 0, rgb};
-    g_beam_tri[3] = N3Vtx{c1[0], c1[1], c1[2], 0, 0, rgb}; g_beam_tri[4] = N3Vtx{c3[0], c3[1], c3[2], 0, 0, rgb}; g_beam_tri[5] = N3Vtx{c2[0], c2[1], c2[2], 0, 0, rgb};
+    rgb &= 0xffffff;
+    out[0] = N3Vtx{c0[0], c0[1], c0[2], 0, 0, rgb}; out[1] = N3Vtx{c1[0], c1[1], c1[2], 0, 0, rgb}; out[2] = N3Vtx{c2[0], c2[1], c2[2], 0, 0, rgb};
+    out[3] = N3Vtx{c1[0], c1[1], c1[2], 0, 0, rgb}; out[4] = N3Vtx{c3[0], c3[1], c3[2], 0, 0, rgb}; out[5] = N3Vtx{c2[0], c2[1], c2[2], 0, 0, rgb};
+    return 2;
+}
+static C12VrPose g_hand[2];
+static bool g_hand_ok[2];
+int g_vr_show_hands;   // game_option "vr_show_hands": each tracked controller drawn as an axis cross at its grip
+// the beam, and with vr_show_hands the controllers: red = right, green = up, blue = ahead (longer)
+static N3Vtx g_beam_tri[6 * 7];
+static N3Mat g_beam_mat;
+static int beam_for_eye(const C12VrView& v, float upm) {
+    int n = 0;
+    if (g_beam_on) {
+        float f[3], fwd0[3] = {0, 0, -1}, pb[3];
+        rotv(g_beam_from.q, fwd0, f);
+        for (int i = 0; i < 3; i++) pb[i] = g_beam_from.p[i] + f[i] * g_beam_len;
+        n += seg_for_eye(v, upm, g_beam_from.p, pb, g_beam_rgb, 0.004f, g_beam_tri + n * 3);
+    }
+    for (int h = 0; g_vr_show_hands && h < 2; h++) {
+        if (!g_hand_ok[h]) continue;
+        static const float axis[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, -1}};
+        static const float len[3][2] = {{-0.06f, 0.06f}, {-0.06f, 0.06f}, {-0.06f, 0.2f}};
+        static const u32 col[3] = {0x0000ff, 0x00ff00, 0xff0000};
+        for (int k = 0; k < 3; k++) {
+            float d[3], pa[3], pb[3];
+            rotv(g_hand[h].q, axis[k], d);
+            for (int i = 0; i < 3; i++) { pa[i] = g_hand[h].p[i] + d[i] * len[k][0]; pb[i] = g_hand[h].p[i] + d[i] * len[k][1]; }
+            n += seg_for_eye(v, upm, pa, pb, col[k], 0.002f, g_beam_tri + n * 3);
+        }
+    }
     g_beam_mat = N3Mat{};
     g_beam_mat.semi = 1;
     g_beam_mat.blend = 1;   // additive
-    return 2;
+    return n;
 }
+// the controllers' models (vr_models.cpp)
+void vr_models_set(int on, const C12VrPose* left, const C12VrPose* right, const float tune[6]);
+void vr_models_prepare();
+int vr_models_for_eye(const C12VrView& v, float upm, std::vector<N3Vtx>& out);
+static std::vector<N3Vtx> g_model_tri;
+static N3Mat g_model_mat;
 
 static int api_vr_render(const C12VrView* views, float upm, int w, int h, C12VrImages* out) {
     memset(out, 0, sizeof *out);
@@ -199,13 +227,14 @@ static int api_vr_render(const C12VrView* views, float upm, int w, int h, C12VrI
     double va = video_aspect();   // 1280 wide up to 16:9 (960 / 720 high), 720 high beyond
     int cw = 1280, ch = (int)lround(1280 / va);
     if (va > 16.0 / 9.0) { ch = 720; cw = (int)lround(720 * va); }
-    if (!d.blank && hw_xtarget_make(6, cw, ch)) { hw_xtarget_copy_display(6, d); out->cinema = hw_xtarget_texture(6); out->cinema_w = cw; out->cinema_h = ch; }
+    if (!d.blank && hw_xtarget_make(6, cw, ch)) { hw_xtarget_copy_display(6, d); hw_xtarget_overlay_menu(6); out->cinema = hw_xtarget_texture(6); out->cinema_w = cw; out->cinema_h = ch; }
     int ax, ay, aw, ah, ox, oy;
     VrCamInfo ci;
     // only while the shown picture is the newest world frame: after the hero dies the game goes back to
     // its menus, which must come up on the screen (the eyes kept drawing the last world frame)
     if (!scene3d_enabled() || !gpu_vr_have_world() || !gpu_desktop_ready(d, 0.5) || !gpu_vr_world_area(ax, ay, aw, ah, ox, oy) || !level3d_vr_cam(ci)) return 0;
     const float black[4] = {0, 0, 0, 1}, clear0[4] = {0, 0, 0, 0}, white[4] = {1, 1, 1, 0};
+    vr_models_prepare();
     for (int e = 0; e < 2; e++) {
         VrEyeXf xf;
         if (!make_eye(views[e], ci.basis, upm, ax, ay, aw, ah, ox, oy, ci, xf)) return 0;
@@ -214,9 +243,12 @@ static int api_vr_render(const C12VrView* views, float upm, int w, int h, C12VrI
         g_hw_backend.target(2 + e);
         int nb = beam_for_eye(views[e], upm);
         level3d_vr_extra(g_beam_tri, nb, &g_beam_mat);
+        int nm = vr_models_for_eye(views[e], upm, g_model_tri);
+        level3d_vr_extra2(g_model_tri.data(), nm, &g_model_mat);
         gpu_vr_replay(1, &xf);
         gpu_vr_draw_fade(ax, ay, aw, ah);
         level3d_vr_extra(nullptr, 0, nullptr);
+        level3d_vr_extra2(nullptr, 0, nullptr);
         g_hw_backend.target(0);
         out->eye[e] = hw_xtarget_texture(2 + e);
     }
@@ -230,6 +262,8 @@ static int api_vr_render(const C12VrView* views, float upm, int w, int h, C12VrI
         g_hw_backend.target(5);
         gpu_vr_replay(2, nullptr);
         g_hw_backend.target(0);
+        hw_xtarget_overlay_menu(4);   // the settings menu (F1), over black and over white like the HUD
+        hw_xtarget_overlay_menu(5);
         out->hud_black = hw_xtarget_texture(4);
         out->hud_white = hw_xtarget_texture(5);
         out->hud_w = hw; out->hud_h = hh;
@@ -239,10 +273,9 @@ static int api_vr_render(const C12VrView* views, float upm, int w, int h, C12VrI
     return 1;
 }
 
-static C12VrPose g_hand[2];
-static bool g_hand_ok[2];
 static void api_vr_set_hand(int h, const C12VrPose* p) { if (h < 0 || h > 1) return; g_hand_ok[h] = p != nullptr; if (p) g_hand[h] = *p; }
 static int api_vr_get_hand(int h, C12VrPose* p) { if (h < 0 || h > 1 || !g_hand_ok[h]) return 0; if (p) *p = g_hand[h]; return 1; }
+static void api_vr_controller_models(int on, const C12VrPose* l, const C12VrPose* r, const float tune[6]) { vr_models_set(on, l, r, tune); }
 
 static void* api_d3d11_device() { return (void*)hw_device(); }
 extern double g_vr_display_time;
@@ -337,4 +370,5 @@ void vr_fill_api(C12ModApi& api) {
     api.vr_set_beam = api_vr_set_beam;
     api.vr_set_hand = api_vr_set_hand;
     api.vr_get_hand = api_vr_get_hand;
+    api.vr_controller_models = api_vr_controller_models;
 }

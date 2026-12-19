@@ -509,6 +509,11 @@ static const N3Vtx* g_vx_v;
 static const N3Mat* g_vx_m;
 static int g_vx_n;
 void level3d_vr_extra(const N3Vtx* v, int ntri, const N3Mat* m) { g_vx_v = v; g_vx_n = ntri; g_vx_m = m; }
+// a second batch (the controllers' models: opaque, while the first is the additive beam)
+static const N3Vtx* g_vx2_v;
+static const N3Mat* g_vx2_m;
+static int g_vx2_n;
+void level3d_vr_extra2(const N3Vtx* v, int ntri, const N3Mat* m) { g_vx2_v = v; g_vx2_n = ntri; g_vx2_m = m; }
 // t < 0: from the time since the newest frame arrived (0 = the frame before, 1 = the newest).
 // desktop: the game's own view (the sky keeps its own projection distance)
 static void emit_snap(SnapSet& S, float t, const VrEyeXf& xf, int cx1, int cy1, int cx2, int cy2, bool desktop) {
@@ -644,6 +649,7 @@ static void emit_snap(SnapSet& S, float t, const VrEyeXf& xf, int cx1, int cy1, 
         }
     }
     for (int i = 0; i < g_vx_n; i++) n3_tri(g_vx_v + 3 * i, *g_vx_m);
+    if (g_vx2_n) n3_tris_flat(g_vx2_v, g_vx2_n, *g_vx2_m);
     n3_end();
 }
 void level3d_vr_emit(float t, const VrEyeXf& xf, int cx1, int cy1, int cx2, int cy2) { emit_snap(g_snap[0], t, xf, cx1, cy1, cx2, cy2, false); }

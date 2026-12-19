@@ -56,6 +56,12 @@ void* hw_xtarget_texture(int which);
 int hw_scale();                                      // internal resolution multiplier
 void hw_present_xtarget(int which, const struct GpuDisplay& d);                 // ID3D11Texture2D*
 void hw_xtarget_copy_display(int which, const struct GpuDisplay& d);
+// the settings menu in a headset: drawn again into a transparent picture (begin/end around the drawing),
+// laid over an extra target (the HUD, the cinema screen), fitted and centred
+bool hw_menu_begin(int w, int h);
+void hw_menu_end(bool drawn, float x, float y, float w, float h);   // the part the menu covers (pixels)
+void hw_menu_hide();
+void hw_xtarget_overlay_menu(int which);
 
 extern GpuBackend g_sw_backend;
 extern GpuBackend g_hw_backend;
